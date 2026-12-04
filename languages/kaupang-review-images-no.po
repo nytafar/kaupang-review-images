@@ -91,28 +91,23 @@ msgstr "Profilbilde"
 msgid "Product Image"
 msgstr "Bilde av produktet"
 
-#: includes/Reviews/Form.php:128
+#: includes/Reviews/Form.php:151
 msgid "Remove"
 msgstr "Fjern"
 
-#: includes/Reviews/Images.php:89
-#: includes/Reviews/Images.php:95
+#: includes/Reviews/Images.php:86
 msgid "Image"
 msgstr "Bilde"
 
-#: includes/Reviews/Images.php:118
-msgid "N/A"
-msgstr "–"
-
-#: includes/Reviews/Images.php:128
+#: includes/Reviews/Images.php:110
 msgid "Review Image"
 msgstr "Omtalebilde"
 
-#: includes/Reviews/Images.php:142
+#: includes/Reviews/Images.php:124
 msgid "No image was uploaded with this review."
 msgstr "Det ble ikke lastet opp noe bilde med denne omtalen."
 
-#: includes/Reviews/Images.php:155
+#: includes/Reviews/Images.php:138
 msgid "Image data found, but the image could not be displayed. It might have been deleted from the media library."
 msgstr "Fant bildedata, men bildet kunne ikke vises. Det kan ha blitt slettet fra mediebiblioteket."
 
@@ -266,7 +261,29 @@ msgid "Stacked"
 msgstr ""
 
 #. translators: %s: file size, e.g. "2 MB"
-#: includes/Reviews/Form.php:127
+#: includes/Reviews/Form.php:150
 #, php-format
 msgid "The image is larger than %s. Choose a smaller one."
 msgstr "Bildet er større enn %s. Velg et mindre bilde."
+
+#: includes/Reviews/Credit.php:35
+msgid "Yes, you can use my product photo in your content, and credit me."
+msgstr "Ja, dere kan bruke produktbildet mitt i innholdet deres og kreditere meg."
+
+#. translators: %s: date
+#: includes/Reviews/Credit.php:88
+#, php-format
+msgid "May be used (%s)"
+msgstr "Kan brukes (%s)"
+
+#: includes/Reviews/Credit.php:90
+msgid "No consent to use"
+msgstr "Ikke samtykke til bruk"
+
+#: includes/Reviews/Form.php:131
+msgid "Instagram username"
+msgstr "Instagram-navn"
+
+#: includes/Reviews/Form.php:133
+msgid "Your username, such as @name"
+msgstr "Brukernavnet ditt, for eksempel @navn"

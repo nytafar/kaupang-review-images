@@ -23,6 +23,7 @@ use Kaupang\ReviewImages\Avatars\Gravatar;
 use Kaupang\ReviewImages\Avatars\GravatarCheck;
 use Kaupang\ReviewImages\Avatars\Upload;
 use Kaupang\ReviewImages\Block\CuratedReview;
+use Kaupang\ReviewImages\Reviews\Credit;
 use Kaupang\ReviewImages\Reviews\Form;
 use Kaupang\ReviewImages\Reviews\Images;
 use Kaupang\ReviewImages\Reviews\ListCap;
@@ -134,12 +135,14 @@ final class Plugin
         // Fires only where WooCommerce renders its review form.
         add_filter('woocommerce_product_review_comment_form_args', [Form::class, 'args'], 20);
         add_action('comment_post', [Images::class, 'saveUpload'], 10, 2);
+        add_action('comment_post', [Credit::class, 'save'], 20); // after the photo
+        add_filter('wp_anonymize_comment', [Credit::class, 'erase'], 10, 2);
         add_action('woocommerce_review_before', [Images::class, 'displayReviewImage']);
 
         // is_admin() includes admin-ajax, where a comment reply re-renders the list-table row.
         if (is_admin()) {
-            add_filter('manage_edit-comments_columns', [Images::class, 'addReviewImageAdminColumnHeader']);
-            add_action('manage_comments_custom_column', [Images::class, 'displayReviewImageAdminColumnContent'], 10, 2);
+            add_filter('woocommerce_product_reviews_table_columns', [Images::class, 'adminColumn']);
+            add_action('woocommerce_product_reviews_table_column_review_image', [Images::class, 'adminColumnContent']);
             add_action('add_meta_boxes_comment', [Images::class, 'addReviewImageMetaBox']);
         }
     }

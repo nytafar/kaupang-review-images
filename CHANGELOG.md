@@ -6,6 +6,10 @@ is the filter table in README.md.
 
 ## [Unreleased]
 
+### Added
+- An Instagram username on the review form, and, once a product photo is chosen, a box asking whether the shop may use it with credit. The consent is stored with its time and text. An erasure request removes both.
+- Products → Reviews has an "Image" column: the photo, whether it may be used, and the username. It replaces the column on the Comments screen, where WooCommerce lists no reviews.
+
 ### Changed
 - The review form is native markup a theme can style: a `<details>` under the form's own title, two plain file fields after the review text, a stylesheet that is only a zero-specificity floor. One script module replaces the jQuery inline scripts and `review-form-toggle.js`; the form works without script. The `wcri-upload-*` and `wcri-accordion-*` classes are gone (README "The review form").
 - A phone photo over the size limit is scaled down in the browser instead of being dropped without a word.

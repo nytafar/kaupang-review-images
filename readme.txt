@@ -34,7 +34,8 @@ Review image and avatar uploads for WooCommerce product reviews — customers at
 
 = For administrators =
 
-Go to **Comments**. The "Image" column shows the review photo; opening a review shows the
+Go to **Products → Reviews**. The "Image" column shows the review photo, whether the customer lets the shop use it,
+and their Instagram username; opening a review shows the
 "Review Image" and "Review Author Avatar" meta boxes. Uploads are ordinary attachments, so they
 are managed and deleted from the Media Library like anything else.
 

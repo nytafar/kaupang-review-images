@@ -76,46 +76,28 @@ final class Images
     }
 
     /**
+     * woocommerce_product_reviews_table_columns: Products → Reviews, where WooCommerce lists reviews.
+     *
      * @param array<string, string> $columns
      * @return array<string, string>
      */
-    public static function addReviewImageAdminColumnHeader($columns)
+    public static function adminColumn($columns)
     {
-        $newColumns   = [];
-        $insertBefore = isset($columns['date']) ? 'date' : 'response';
-
-        foreach ($columns as $key => $title) {
-            if ($key === $insertBefore) {
-                $newColumns['review_image'] = __('Image', 'kaupang-review-images');
-            }
-            $newColumns[$key] = $title;
-        }
-
-        if (!isset($newColumns['review_image'])) {
-            $newColumns['review_image'] = __('Image', 'kaupang-review-images');
-        }
-
-        return $newColumns;
+        return $columns + ['review_image' => __('Image', 'kaupang-review-images')];
     }
 
-    /**
-     * @param string $columnName
-     * @param int    $commentId
-     */
-    public static function displayReviewImageAdminColumnContent($columnName, $commentId): void
+    /** @param \WP_Comment $comment */
+    public static function adminColumnContent($comment): void
     {
-        if ($columnName !== 'review_image') {
-            return;
+        foreach (self::getImageIds((int) $comment->comment_ID) as $imageId) {
+            printf(
+                '<a href="%s" target="_blank">%s</a>',
+                esc_url((string) wp_get_attachment_url($imageId)),
+                wp_get_attachment_image($imageId, [80, 80], true, ['style' => 'max-width:80px;height:auto'])
+            );
         }
 
-        $imageIds = self::getImageIds(absint($commentId));
-        $html     = '';
-
-        foreach ($imageIds as $imageId) {
-            $html .= wp_get_attachment_image($imageId, [80, 80], true, ['style' => 'max-width:80px; height:auto; display:block; margin:auto;']);
-        }
-
-        echo $html ?: esc_html__('N/A', 'kaupang-review-images');
+        echo Credit::adminHtml((int) $comment->comment_ID);
     }
 
     public static function addReviewImageMetaBox(): void
@@ -139,7 +121,8 @@ final class Images
         $imageIds = self::getImageIds((int) $comment->comment_ID);
 
         if (!$imageIds) {
-            echo '<p>' . esc_html__('No image was uploaded with this review.', 'kaupang-review-images') . '</p>';
+            echo '<p>' . esc_html__('No image was uploaded with this review.', 'kaupang-review-images') . '</p>'
+                . Credit::adminHtml((int) $comment->comment_ID);
 
             return;
         }
@@ -150,7 +133,7 @@ final class Images
         }
 
         if ($html) {
-            echo $html;
+            echo $html . Credit::adminHtml((int) $comment->comment_ID);
         } else {
             echo '<p>' . esc_html__('Image data found, but the image could not be displayed. It might have been deleted from the media library.', 'kaupang-review-images') . '</p>';
         }

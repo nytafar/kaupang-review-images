@@ -24,7 +24,7 @@ PSR-4, slash-namespaced `kaupang/review-images/*` seams.
 - **Long review lists** — every review stays in the HTML; past a cap the rest are hidden behind
   "Vis alle", and a long review is clamped behind "Les hele"
 - **Curated Review block** — place one specific review anywhere; the theme owns presentation
-- **Admin surface** — an "Image" column on the Comments screen plus review-image and avatar meta
+- **Admin surface** — an "Image" column under Products → Reviews plus review-image and avatar meta
   boxes on the comment-edit screen
 - **JPEG, PNG, GIF and WebP**, size- and MIME-guarded on upload
 - **HPOS-compatible** (declared; the plugin never touches order data)
@@ -59,7 +59,8 @@ through the filters below. The one scheduled job is the daily Gravatar refresh
 
 ### For administrators
 
-Go to **Comments**. The "Image" column shows the review photo; opening a review shows the
+Go to **Products → Reviews**. The "Image" column shows the review photo, whether the customer lets the shop use it,
+and their Instagram username; opening a review shows the
 "Review Image" and "Review Author Avatar" meta boxes. Uploads are ordinary attachments, so they
 are managed and deleted from the Media Library like anything else.
 
@@ -339,6 +340,8 @@ WooCommerce's review form, closed behind its own title, with two optional pictur
     <p class="comment-form-image-upload"><label>…</label><input type="file"></p>
     <p class="comment-form-avatar-upload"><label>…</label><input type="file"></p>
   </div>
+  <p class="comment-form-image-consent"><input type="checkbox"> <label>…</label></p>  (only while a product photo is chosen)
+  <p class="comment-form-instagram"><label>…</label><input type="text"></p>
 ```
 
 A chosen picture adds an `<img>` and a `<button>` (Remove) to its `<p>`. The plugin's stylesheet is a floor at zero
@@ -432,6 +435,7 @@ Every filter this plugin defines, with the default it actually applies. All are 
 | `kaupang/review-images/enqueue_block_styles` | `bool $enabled` | `true` | `includes/Plugin.php` |
 | `kaupang/review-images/upload_field_label` | `string $label`, `WP_Post $product` | `'Product Image'` | `includes/Reviews/Form.php` |
 | `kaupang/review-images/avatar_upload_field_label` | `string $label`, `WP_Post $product` | `'Your Photo'` | `includes/Reviews/Form.php` |
+| `kaupang/review-images/image_consent_text` | `string $text` | 'Yes, you can use my product photo…' | `includes/Reviews/Form.php` |
 | `kaupang/review-images/avatar_base_size` | `int $px` | `120` | `includes/Avatars/Display.php`, `includes/Block/CuratedReview.php` |
 | `kaupang/review-images/gravatar_base_size` | `int $px` | `120` (the local copy is this and 2×) | `includes/Avatars/Gravatar.php` |
 | `kaupang/review-images/review_list_cap` | `int $cap`, `WC_Product $product` | `8` (0 = off) | `includes/Reviews/ListCap.php` |
@@ -507,6 +511,8 @@ No custom tables. Comment meta, ordinary attachments, and the Gravatar copies un
 |---|---|
 | `_review_image_id` (comment meta) | attachment id of the review image |
 | `_review_author_avatar_id` (comment meta) | attachment id of the custom avatar |
+| `_review_instagram` (comment meta) | Instagram username to credit, without the @ |
+| `_review_image_consent` (comment meta) | `['time', 'text']`: the customer lets the shop use the photo; absent means no |
 | `_kaupang_review_images_gravatar` (comment meta) | `'yes'`/`'no'`: does the author have a real Gravatar |
 | `_kaupang_review_images_gravatar_file` (comment meta) | the local copy, `{key}-{v}.webp` |
 | `_kaupang_review_images_gravatar_checked` (comment meta) | unix time of that answer |
@@ -530,9 +536,9 @@ What a request loads from this plugin (`tools/load-budget.php`, measured with
 | Product page, reviews open | `Reviews/Form` (style, upload fields) with `Reviews/Images` and `Avatars/Upload` (size limits), `Support/Media` (asset versions), the nb_NO catalogue (form strings); per shown review `Avatars/Display`, `Avatars/Upload`, `Avatars/Gravatar`, `Support/Comments` (avatar chain); `Reviews/ListCap` (decides the cap). Budget 11. | `kaupang-review-images` (CSS), the `@kaupang/review-images/form` module where the form renders; on a product with reviews `kaupang-review-images-list` (inline cap/clamp rules + deferred JS) | none |
 | Approve / edit a review, Action Scheduler run, WP-CLI | `Avatars/GravatarCheck` on its hooks | — | — |
 | Page with the Curated Review block | `Block/CuratedReview`, `Support/Comments`, `Reviews/Images` (image ids), the catalogue ("Read more", dates); with `showAvatar` also the three `Avatars/*`. Budget 9. | block `style` (core inlines it) and the `…-view-script-module` module, both enqueued by core on render | none |
-| `wp-comments-post.php` (review submit) | `Reviews/Images`, `Avatars/Upload`, `Support/Media` on `comment_post` | — | — |
+| `wp-comments-post.php` (review submit) | `Reviews/Images`, `Avatars/Upload`, `Reviews/Credit`, `Support/Media` on `comment_post` | — | — |
 | REST (`/wp/v2/block-renderer` preview) | `Block/CuratedReview` and its helpers on render | — | — |
-| wp-admin comments screens | `Reviews/Images`, `Avatars/Upload` on the column and meta-box hooks (also in admin-ajax for comment replies) | none | — |
+| wp-admin review screens | `Reviews/Images`, `Reviews/Credit`, `Avatars/Upload` on the column and meta-box hooks (also in admin-ajax for comment replies) | none | — |
 | Block editor (wp-admin) | block registered with `editorScript` (`build/index.asset.php`) and translated title | `editorScript` via block.json only | — |
 
 Outside wp-admin the block registers without `editorScript` and without `textdomain`

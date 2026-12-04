@@ -25,6 +25,9 @@ final class Form
 {
     public const MODULE = '@kaupang/review-images/form';
 
+    /** "name", "@name" or a profile link. The field's pattern attribute and the server share it. */
+    public const INSTAGRAM_PATTERN = '\s*(?:\S*instagram\.com/)?@?([A-Za-z0-9._]{1,30})/?(?:\?\S*)?\s*';
+
     private static string $title = '';
 
     public static function enqueueStyle(): void
@@ -108,7 +111,43 @@ final class Form
             );
         }
 
-        return '<div class="kaupang-review-form__uploads">' . $html . '</div>';
+        return '<div class="kaupang-review-form__uploads">' . $html . '</div>' . self::consent() . self::instagram();
+    }
+
+    /**
+     * May the shop use the product photo? A <template>: review-form.js shows it when a photo is
+     * chosen and takes it away with the photo, so a yes always belongs to the photo it was given for.
+     */
+    private static function consent(): string
+    {
+        return '<template data-for="wcri_review_image_upload"><p class="comment-form-image-consent">'
+            . '<input type="checkbox" id="kaupang_review_image_consent" name="kaupang_review_image_consent" value="1"> '
+            . '<label for="kaupang_review_image_consent">' . esc_html(self::consentText()) . '</label></p></template>';
+    }
+
+    public static function consentText(): string
+    {
+        /**
+         * What the customer says yes to. The text is stored with the consent.
+         *
+         * @param string $text
+         */
+        return (string) apply_filters(
+            'kaupang/review-images/image_consent_text',
+            __('Yes, you can use my product photo in your content, and credit me.', 'kaupang-review-images')
+        );
+    }
+
+    private static function instagram(): string
+    {
+        return sprintf(
+            '<p class="comment-form-instagram"><label for="kaupang_review_instagram">%s</label>'
+            . '<input type="text" id="kaupang_review_instagram" name="kaupang_review_instagram" pattern="%s" title="%s"'
+            . ' maxlength="200" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></p>',
+            esc_html__('Instagram username', 'kaupang-review-images'),
+            esc_attr(self::INSTAGRAM_PATTERN),
+            esc_attr__('Your username, such as @name', 'kaupang-review-images')
+        );
     }
 
     /** The <template> is what review-form.js shows once a picture is chosen. */

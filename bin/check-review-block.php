@@ -44,6 +44,7 @@ use Kaupang\ReviewImages\Avatars\GravatarCheck;
 use Kaupang\ReviewImages\Avatars\Upload;
 use Kaupang\ReviewImages\Block\CuratedReview;
 use Kaupang\ReviewImages\Plugin;
+use Kaupang\ReviewImages\Reviews\Credit;
 use Kaupang\ReviewImages\Reviews\Form;
 use Kaupang\ReviewImages\Reviews\Images;
 use Kaupang\ReviewImages\Reviews\ListCap;
@@ -165,6 +166,8 @@ kri_check(
 $kriHooks = [
     ['comment_post', [Images::class, 'saveUpload'], 10],
     ['comment_post', [Upload::class, 'saveUpload'], 10],
+    ['comment_post', [Credit::class, 'save'], 20],
+    ['wp_anonymize_comment', [Credit::class, 'erase'], 10],
     ['woocommerce_review_before', [Images::class, 'displayReviewImage'], 10],
     ['woocommerce_product_review_comment_form_args', [Form::class, 'args'], 20],
     ['get_avatar', [Display::class, 'displayCustomAvatar'], 5],
@@ -620,6 +623,36 @@ try {
     } else {
         echo "  skip review form: reviews closed on product {$fixture['product_id']}\n";
     }
+
+    // --- credit and consent ------------------------------------------------------
+    $kriId   = (int) $fixture['comment_id'];
+    $kriPost = $_POST;
+    foreach (['ola.n', '@ola.n', 'https://www.instagram.com/ola.n/?hl=nb', ' @ola.n '] as $typed) {
+        delete_comment_meta($kriId, Credit::META_KEY_INSTAGRAM);
+        $_POST = ['kaupang_review_instagram' => $typed];
+        Credit::save($kriId);
+        kri_check("«{$typed}» is stored as ola.n", get_comment_meta($kriId, Credit::META_KEY_INSTAGRAM, true) === 'ola.n');
+    }
+    delete_comment_meta($kriId, Credit::META_KEY_INSTAGRAM);
+    $_POST = ['kaupang_review_instagram' => 'ola@example.com'];
+    Credit::save($kriId);
+    kri_check('an email address is not stored as a username', get_comment_meta($kriId, Credit::META_KEY_INSTAGRAM, true) === '');
+    kri_check('no consent unless the box is ticked', get_comment_meta($kriId, Credit::META_KEY_CONSENT, true) === '');
+
+    $_POST = ['kaupang_review_image_consent' => '1', 'kaupang_review_instagram' => 'ola.n'];
+    Credit::save($kriId);
+    $kriConsent = get_comment_meta($kriId, Credit::META_KEY_CONSENT, true);
+    kri_check('a consent keeps its time and its text', is_array($kriConsent) && $kriConsent['text'] === Form::consentText() && $kriConsent['time'] > time() - 60);
+    kri_check('the admin shows both', (bool) preg_match('#✓.*instagram\.com/ola\.n/#s', Credit::adminHtml($kriId)), Credit::adminHtml($kriId));
+    Credit::erase(true, get_comment($kriId));
+    kri_check('an erasure request removes both', get_comment_meta($kriId, Credit::META_KEY_CONSENT, true) === '' && get_comment_meta($kriId, Credit::META_KEY_INSTAGRAM, true) === '');
+
+    $kriImage = get_comment_meta($kriId, Images::META_KEY_IMAGE_ID, true);
+    delete_comment_meta($kriId, Images::META_KEY_IMAGE_ID);
+    Credit::save($kriId);
+    kri_check('no photo, no consent', get_comment_meta($kriId, Credit::META_KEY_CONSENT, true) === '');
+    update_comment_meta($kriId, Images::META_KEY_IMAGE_ID, $kriImage);
+    $_POST = $kriPost;
 
     // --- uploads ---------------------------------------------------------------
     // A review waiting for approval keeps its picture; spam stores none. The file is too large on

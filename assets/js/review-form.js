@@ -1,6 +1,6 @@
 /**
  * The product review form (Reviews\Form). The form works without this file; it adds:
- * a preview with a Remove button, phone photos scaled down to fit the size limit,
+ * a preview with a Remove button, the question about using the photo, phone photos scaled down to fit the size limit,
  * and the form opened when the URL points at it.
  */
 const MAX_EDGE = 1600;
@@ -48,6 +48,18 @@ async function fit(input) {
     }
 }
 
+// The question about using a photo comes and goes with the photo, unanswered each time.
+function askConsent(input) {
+    const template = document.querySelector(`template[data-for="${input.id}"]`);
+    if (!template) {
+        return;
+    }
+    document.querySelector('.comment-form-image-consent')?.remove();
+    if (input.files.length) {
+        template.after(template.content.cloneNode(true));
+    }
+}
+
 function preview(input) {
     const field = input.parentElement;
     const old = field.querySelector('img');
@@ -56,6 +68,7 @@ function preview(input) {
         old.remove();
         field.querySelector('button').remove();
     }
+    askConsent(input);
     if (!input.files.length) {
         return;
     }
