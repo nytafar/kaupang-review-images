@@ -23,6 +23,7 @@ use Kaupang\ReviewImages\Avatars\Gravatar;
 use Kaupang\ReviewImages\Avatars\GravatarCheck;
 use Kaupang\ReviewImages\Avatars\Upload;
 use Kaupang\ReviewImages\Block\CuratedReview;
+use Kaupang\ReviewImages\Reviews\Form;
 use Kaupang\ReviewImages\Reviews\Images;
 use Kaupang\ReviewImages\Reviews\ListCap;
 
@@ -63,9 +64,8 @@ final class Plugin
 
             if ($avatarUpload) {
                 // A review is posted through wp-comments-post.php, not admin: register everywhere.
-                // The upload field itself is rendered by Reviews\Images, alongside the review-image field.
-                add_action('preprocess_comment', [Upload::class, 'handleAvatarUpload']);
-                add_action('comment_post', [Upload::class, 'saveAvatarMeta'], 10, 2);
+                // The upload field itself is rendered by Reviews\Form, alongside the review-image field.
+                add_action('comment_post', [Upload::class, 'saveUpload'], 10, 2);
                 if (is_admin()) {
                     add_action('add_meta_boxes_comment', [Upload::class, 'addAvatarMetaBox']);
                 }
@@ -126,17 +126,14 @@ final class Plugin
         // Pattern B: product page with reviews open, decided once the main query is known.
         add_action('wp_enqueue_scripts', static function (): void {
             if (function_exists('is_product') && is_product() && comments_open()) {
-                Images::enqueueAssets();
+                Form::enqueueStyle();
                 ListCap::maybeWire();
             }
         });
 
-        // The form hooks fire only where a comment form renders; the field renderer
-        // adds the enctype footer script, so it prints only where the form is shown.
-        add_action('comment_form_logged_in_after', [Images::class, 'displayUploadFieldAndNonce']);
-        add_action('comment_form_after_fields', [Images::class, 'displayUploadFieldAndNonce']);
-        add_action('preprocess_comment', [Images::class, 'handleImageUpload']);
-        add_action('comment_post', [Images::class, 'saveImageMeta'], 10, 2);
+        // Fires only where WooCommerce renders its review form.
+        add_filter('woocommerce_product_review_comment_form_args', [Form::class, 'args'], 20);
+        add_action('comment_post', [Images::class, 'saveUpload'], 10, 2);
         add_action('woocommerce_review_before', [Images::class, 'displayReviewImage']);
 
         // is_admin() includes admin-ajax, where a comment reply re-renders the list-table row.

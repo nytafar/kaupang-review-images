@@ -40,25 +40,25 @@ msgid "https://jellum.net"
 msgstr ""
 
 #. translators: %s: review author name.
-#: includes/Avatars/Upload.php:61
+#: includes/Avatars/Upload.php:40
 #: includes/Block/CuratedReview.php:201
 #, php-format
 msgid "Avatar for %s"
 msgstr "Avatar for %s"
 
-#: includes/Avatars/Upload.php:121
+#: includes/Avatars/Upload.php:86
 msgid "Review Author Avatar"
 msgstr "Avatar for omtaleforfatter"
 
-#: includes/Avatars/Upload.php:135
+#: includes/Avatars/Upload.php:100
 msgid "No custom avatar was uploaded with this review."
 msgstr "Det ble ikke lastet opp noen egen avatar med denne omtalen."
 
-#: includes/Avatars/Upload.php:146
+#: includes/Avatars/Upload.php:111
 msgid "This custom avatar takes precedence over Gravatar."
 msgstr "Denne avataren går foran Gravatar."
 
-#: includes/Avatars/Upload.php:148
+#: includes/Avatars/Upload.php:113
 msgid "Avatar data found, but the image could not be displayed. It might have been deleted from the media library."
 msgstr "Fant avatardata, men bildet kunne ikke vises. Det kan ha blitt slettet fra mediebiblioteket."
 
@@ -79,75 +79,40 @@ msgstr "Velg et produkt og en omtale i blokkinnstillingene."
 msgid "That review is not available any more — it may have been deleted, unapproved, or marked as spam."
 msgstr "Omtalen er ikke tilgjengelig lenger – den kan være slettet, satt til ikke godkjent eller merket som spam."
 
-#: includes/Reviews/Images.php:52
+#: includes/Reviews/Images.php:26
 msgid "Kaupang Review Images requires WooCommerce to be installed and active."
 msgstr "Kaupang Review Images krever at WooCommerce er installert og aktivert."
 
-#: includes/Reviews/Images.php:70
+#: includes/Reviews/Form.php:106
 msgid "Your Photo"
-msgstr "Ditt bilde"
+msgstr "Profilbilde"
 
-#: includes/Reviews/Images.php:71
+#: includes/Reviews/Form.php:98
 msgid "Product Image"
-msgstr "Produktbilde"
+msgstr "Bilde av produktet"
 
-#: includes/Reviews/Images.php:86
-#: includes/Reviews/Images.php:124
-msgid "Choose Photo"
-msgstr "Velg bilde"
-
-#: includes/Reviews/Images.php:88
-msgid "Upload your profile picture"
-msgstr "Last opp profilbildet ditt"
-
-#: includes/Reviews/Images.php:90
-msgid "Avatar preview"
-msgstr "Forhåndsvisning av avatar"
-
-#: includes/Reviews/Images.php:91
-#: includes/Reviews/Images.php:113
+#: includes/Reviews/Form.php:128
 msgid "Remove"
 msgstr "Fjern"
 
-#: includes/Reviews/Images.php:108
-#: includes/Reviews/Images.php:125
-msgid "Choose Image"
-msgstr "Velg bilde"
-
-#: includes/Reviews/Images.php:110
-msgid "Share a photo of the product"
-msgstr "Del et bilde av produktet"
-
-#: includes/Reviews/Images.php:112
-msgid "Review image preview"
-msgstr "Forhåndsvisning av omtalebilde"
-
-#: includes/Reviews/Images.php:122
-msgid "Change Photo"
-msgstr "Endre bilde"
-
-#: includes/Reviews/Images.php:123
-msgid "Change Image"
-msgstr "Endre bilde"
-
-#: includes/Reviews/Images.php:275
-#: includes/Reviews/Images.php:281
+#: includes/Reviews/Images.php:89
+#: includes/Reviews/Images.php:95
 msgid "Image"
 msgstr "Bilde"
 
-#: includes/Reviews/Images.php:304
+#: includes/Reviews/Images.php:118
 msgid "N/A"
 msgstr "–"
 
-#: includes/Reviews/Images.php:314
+#: includes/Reviews/Images.php:128
 msgid "Review Image"
 msgstr "Omtalebilde"
 
-#: includes/Reviews/Images.php:328
+#: includes/Reviews/Images.php:142
 msgid "No image was uploaded with this review."
 msgstr "Det ble ikke lastet opp noe bilde med denne omtalen."
 
-#: includes/Reviews/Images.php:341
+#: includes/Reviews/Images.php:155
 msgid "Image data found, but the image could not be displayed. It might have been deleted from the media library."
 msgstr "Fant bildedata, men bildet kunne ikke vises. Det kan ha blitt slettet fra mediebiblioteket."
 
@@ -299,3 +264,9 @@ msgstr "Les hele"
 msgctxt "block style label"
 msgid "Stacked"
 msgstr ""
+
+#. translators: %s: file size, e.g. "2 MB"
+#: includes/Reviews/Form.php:127
+#, php-format
+msgid "The image is larger than %s. Choose a smaller one."
+msgstr "Bildet er større enn %s. Velg et mindre bilde."

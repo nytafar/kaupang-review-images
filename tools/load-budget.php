@@ -3,7 +3,7 @@
 // A guest page loads the main file and Plugin only; product reviews and the Curated Review block load their own
 // modules where they render. Per-file reasons: README "Load map".
 // +1 file and the -list handle where the review list is long enough to cap (Reviews\ListCap).
-$reviews = ['files' => 10, 'handles' => ['kaupang-review-images', 'kaupang-review-images-toggle', 'kaupang-review-images-list'], 'modules' => []];
+$reviews = ['files' => 11, 'handles' => ['kaupang-review-images', 'kaupang-review-images-list'], 'modules' => ['@kaupang/review-images/form']];
 $block   = [
     'files'   => 9,
     'handles' => ['kaupang-review-images-curated-review-style'],

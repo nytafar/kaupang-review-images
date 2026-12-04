@@ -21,60 +21,25 @@ final class Upload
 
     public const MAX_AVATAR_SIZE_BYTES = 1 * 1024 * 1024; // 1MB
 
-    private static ?int $uploadedAvatarAttachmentId = null;
-
     /**
-     * @param array<string, mixed> $commentdata
-     * @return array<string, mixed>
+     * comment_post: store the profile picture sent with a review.
+     *
+     * @param int        $commentId
+     * @param int|string $approved 1, 0 (waiting), 'spam' or 'trash'.
      */
-    public static function handleAvatarUpload($commentdata)
+    public static function saveUpload($commentId, $approved): void
     {
-        if (!isset($_POST['comment_post_ID']) || get_post_type(absint($_POST['comment_post_ID'])) !== 'product') {
-            return $commentdata;
+        $avatarId = Media::fromReview('wcri_avatar_upload', (int) $commentId, $approved, self::MAX_AVATAR_SIZE_BYTES);
+        if (!$avatarId) {
+            return;
         }
 
-        if (
-            !isset($_POST['wcri_avatar_upload_nonce'])
-            || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['wcri_avatar_upload_nonce'])), 'wcri_avatar_upload_action')
-        ) {
-            return $commentdata;
-        }
-
-        $attachmentId = Media::ingest(
-            'wcri_avatar_upload',
-            absint($_POST['comment_post_ID']),
-            self::MAX_AVATAR_SIZE_BYTES
-        );
-
-        if (is_wp_error($attachmentId)) {
-            if ($attachmentId->get_error_code() !== 'kaupang_review_images_no_file') {
-                error_log('KaupangReviewImages avatar: ' . $attachmentId->get_error_message());
-            }
-
-            return $commentdata;
-        }
-
-        self::$uploadedAvatarAttachmentId = $attachmentId;
-
-        update_post_meta($attachmentId, '_wp_attachment_image_alt', sprintf(
+        update_comment_meta((int) $commentId, self::META_KEY_AVATAR_ID, $avatarId);
+        update_post_meta($avatarId, '_wp_attachment_image_alt', sprintf(
             /* translators: %s: review author name. */
             __('Avatar for %s', 'kaupang-review-images'),
-            $commentdata['comment_author']
+            get_comment_author((int) $commentId)
         ));
-
-        return $commentdata;
-    }
-
-    /**
-     * @param int        $commentId
-     * @param int|string $commentApproved
-     */
-    public static function saveAvatarMeta($commentId, $commentApproved): void
-    {
-        if ($commentApproved && self::$uploadedAvatarAttachmentId !== null) {
-            update_comment_meta($commentId, self::META_KEY_AVATAR_ID, self::$uploadedAvatarAttachmentId);
-            self::$uploadedAvatarAttachmentId = null;
-        }
     }
 
     /**

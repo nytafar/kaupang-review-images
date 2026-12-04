@@ -26,7 +26,7 @@ PSR-4, slash-namespaced `kaupang/review-images/*` seams.
 - **Curated Review block** — place one specific review anywhere; the theme owns presentation
 - **Admin surface** — an "Image" column on the Comments screen plus review-image and avatar meta
   boxes on the comment-edit screen
-- **JPEG, PNG, GIF and WebP**, nonce- and MIME-guarded on upload
+- **JPEG, PNG, GIF and WebP**, size- and MIME-guarded on upload
 - **HPOS-compatible** (declared; the plugin never touches order data)
 
 ## Requirements
@@ -53,8 +53,8 @@ through the filters below. The one scheduled job is the daily Gravatar refresh
 ### For customers
 
 1. Write a product review as usual
-2. **Your Photo** (optional) — upload an avatar
-3. **Product Image** (optional) — upload a photo of the product
+2. **Product Image** (optional) — upload a photo of the product
+3. **Your Photo** (optional) — upload an avatar
 4. Submit. Both appear with the review once it is approved.
 
 ### For administrators
@@ -327,6 +327,24 @@ for the date, the rating as real text behind an `aria-label`. The reasoning and 
 sources are recorded in `docs/suite-seams/kaupang-review-images.md` — read that before adding
 schema back.
 
+## The review form
+
+WooCommerce's review form, closed behind its own title, with two optional pictures after the text:
+
+```html
+<details class="kaupang-review-form">
+  <summary><h3 id="reply-title" class="comment-reply-title">…</h3></summary>
+  … WooCommerce's form …
+  <div class="kaupang-review-form__uploads">
+    <p class="comment-form-image-upload"><label>…</label><input type="file"></p>
+    <p class="comment-form-avatar-upload"><label>…</label><input type="file"></p>
+  </div>
+```
+
+A chosen picture adds an `<img>` and a `<button>` (Remove) to its `<p>`. The plugin's stylesheet is a floor at zero
+specificity; a theme styles the native elements. Ousia gives the rows its infield fields; Myrvann makes each upload one
+button (`scss/woocommerce/product/_reviews.scss`). The form opens by itself when the URL points at it (`#review_form`).
+
 ## Long review lists
 
 Every approved review is rendered on the product page, in full: the review text is SEO content,
@@ -406,14 +424,14 @@ Every filter this plugin defines, with the default it actually applies. All are 
 | Filter | Args | Default | Applied in |
 |---|---|---|---|
 | `kaupang/review-images/enable_review_images` | `bool $enabled` | `true` | `includes/Plugin.php` |
-| `kaupang/review-images/enable_avatar_upload` | `bool $enabled` | `true` | `includes/Plugin.php`, `includes/Reviews/Images.php` |
+| `kaupang/review-images/enable_avatar_upload` | `bool $enabled` | `true` | `includes/Plugin.php`, `includes/Reviews/Form.php` |
 | `kaupang/review-images/enable_avatar_display` | `bool $enabled` | `true` | `includes/Plugin.php` |
 | `kaupang/review-images/enable_conditional_gravatars` | `bool $enabled` | `true` | `includes/Plugin.php`, `includes/Avatars/Display.php`, `includes/Avatars/Gravatar.php` |
 | `kaupang/review-images/enable_block` | `bool $enabled` | `true` | `includes/Plugin.php` |
-| `kaupang/review-images/enqueue_styles` | `bool $enabled` | `true` | `includes/Reviews/Images.php` |
+| `kaupang/review-images/enqueue_styles` | `bool $enabled` | `true` | `includes/Reviews/Form.php` |
 | `kaupang/review-images/enqueue_block_styles` | `bool $enabled` | `true` | `includes/Plugin.php` |
-| `kaupang/review-images/upload_field_label` | `string $label`, `WP_Post $product` | `'Product Image'` | `includes/Reviews/Images.php` |
-| `kaupang/review-images/avatar_upload_field_label` | `string $label`, `WP_Post $product` | `'Your Photo'` | `includes/Reviews/Images.php` |
+| `kaupang/review-images/upload_field_label` | `string $label`, `WP_Post $product` | `'Product Image'` | `includes/Reviews/Form.php` |
+| `kaupang/review-images/avatar_upload_field_label` | `string $label`, `WP_Post $product` | `'Your Photo'` | `includes/Reviews/Form.php` |
 | `kaupang/review-images/avatar_base_size` | `int $px` | `120` | `includes/Avatars/Display.php`, `includes/Block/CuratedReview.php` |
 | `kaupang/review-images/gravatar_base_size` | `int $px` | `120` (the local copy is this and 2×) | `includes/Avatars/Gravatar.php` |
 | `kaupang/review-images/review_list_cap` | `int $cap`, `WC_Product $product` | `8` (0 = off) | `includes/Reviews/ListCap.php` |
@@ -498,7 +516,7 @@ No custom tables. Comment meta, ordinary attachments, and the Gravatar copies un
 and avatars are customer content and stay.
 
 Uploads are parented to the product via `media_handle_upload()`; avatar attachments also get
-`_wp_attachment_image_alt`. Meta is written in `comment_post` **only if the comment is approved**.
+`_wp_attachment_image_alt`. Both are stored in `comment_post`, also for a review that waits for approval; spam stores nothing.
 
 ## Load map
 
@@ -509,10 +527,10 @@ What a request loads from this plugin (`tools/load-budget.php`, measured with
 | Context / page type | Modules (beyond main file + `Plugin`) | Assets | Autoloaded options |
 |---|---|---|---|
 | Guest page with no review and no block (shop, category, cart, checkout, account, …) | none (2 files) | none | none |
-| Product page, reviews open | `Reviews/Images` (styles, toggle, upload fields), `Support/Media` (asset versions), the nb_NO catalogue (form strings); per shown review `Avatars/Display`, `Avatars/Upload`, `Avatars/Gravatar`, `Support/Comments` (avatar chain); `Reviews/ListCap` (decides the cap). Budget 10. | `kaupang-review-images` (CSS), `kaupang-review-images-toggle` (footer JS); the enctype inline script only once the upload fields have rendered; on a product with reviews `kaupang-review-images-list` (inline cap/clamp rules + deferred JS) | none |
+| Product page, reviews open | `Reviews/Form` (style, upload fields) with `Reviews/Images` and `Avatars/Upload` (size limits), `Support/Media` (asset versions), the nb_NO catalogue (form strings); per shown review `Avatars/Display`, `Avatars/Upload`, `Avatars/Gravatar`, `Support/Comments` (avatar chain); `Reviews/ListCap` (decides the cap). Budget 11. | `kaupang-review-images` (CSS), the `@kaupang/review-images/form` module where the form renders; on a product with reviews `kaupang-review-images-list` (inline cap/clamp rules + deferred JS) | none |
 | Approve / edit a review, Action Scheduler run, WP-CLI | `Avatars/GravatarCheck` on its hooks | — | — |
 | Page with the Curated Review block | `Block/CuratedReview`, `Support/Comments`, `Reviews/Images` (image ids), the catalogue ("Read more", dates); with `showAvatar` also the three `Avatars/*`. Budget 9. | block `style` (core inlines it) and the `…-view-script-module` module, both enqueued by core on render | none |
-| `wp-comments-post.php` (review submit) | `Reviews/Images`, `Avatars/Upload`, `Support/Media` on `preprocess_comment` / `comment_post` | — | — |
+| `wp-comments-post.php` (review submit) | `Reviews/Images`, `Avatars/Upload`, `Support/Media` on `comment_post` | — | — |
 | REST (`/wp/v2/block-renderer` preview) | `Block/CuratedReview` and its helpers on render | — | — |
 | wp-admin comments screens | `Reviews/Images`, `Avatars/Upload` on the column and meta-box hooks (also in admin-ajax for comment replies) | none | — |
 | Block editor (wp-admin) | block registered with `editorScript` (`build/index.asset.php`) and translated title | `editorScript` via block.json only | — |

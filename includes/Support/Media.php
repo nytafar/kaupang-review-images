@@ -5,10 +5,6 @@
  * The review-image and avatar upload handlers were the same size -> MIME ->
  * media_handle_upload() sequence with different constants. One copy now.
  *
- * Nonce verification deliberately stays with the caller: the two handlers use
- * different nonce actions that are not derivable from the field name, and
- * threading them through here would cost more than it saves.
- *
  * @package KaupangReviewImages
  */
 
@@ -31,6 +27,36 @@ final class Media
         'png'          => 'image/png',
         'webp'         => 'image/webp',
     ];
+
+    /**
+     * The file sent with a product review that was just stored, or null.
+     *
+     * No nonce, like core's own comment form: the product page is cached for longer than a
+     * nonce lives, so checking one dropped the pictures of every visitor who got an old copy.
+     * A review the site calls spam stores nothing.
+     *
+     * @param int|string $approved 1, 0 (waiting), 'spam' or 'trash'.
+     */
+    public static function fromReview(string $field, int $commentId, $approved, int $maxBytes): ?int
+    {
+        if (empty($_FILES[$field]['name']) || in_array($approved, ['spam', 'trash'], true)) {
+            return null;
+        }
+
+        $comment = get_comment($commentId);
+        if (!$comment || get_post_type((int) $comment->comment_post_ID) !== 'product') {
+            return null;
+        }
+
+        $attachmentId = self::ingest($field, (int) $comment->comment_post_ID, $maxBytes);
+        if (is_wp_error($attachmentId)) {
+            error_log('KaupangReviewImages: ' . $attachmentId->get_error_message());
+
+            return null;
+        }
+
+        return $attachmentId;
+    }
 
     /**
      * Sideload one uploaded file into the media library.

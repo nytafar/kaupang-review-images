@@ -44,8 +44,10 @@ use Kaupang\ReviewImages\Avatars\GravatarCheck;
 use Kaupang\ReviewImages\Avatars\Upload;
 use Kaupang\ReviewImages\Block\CuratedReview;
 use Kaupang\ReviewImages\Plugin;
+use Kaupang\ReviewImages\Reviews\Form;
 use Kaupang\ReviewImages\Reviews\Images;
 use Kaupang\ReviewImages\Reviews\ListCap;
+use Kaupang\ReviewImages\Support\Media;
 
 // $GLOBALS, not `global`: `wp eval-file` evals this inside a method, so the
 // top-level scope here is function scope and `global` would bind elsewhere.
@@ -161,13 +163,10 @@ kri_check(
 // Every hook that can fire outside a page view (wp-comments-post.php, REST comment
 // creation, admin) is registered in this CLI request too, with a class-string callable.
 $kriHooks = [
-    ['preprocess_comment', [Images::class, 'handleImageUpload'], 10],
-    ['comment_post', [Images::class, 'saveImageMeta'], 10],
-    ['preprocess_comment', [Upload::class, 'handleAvatarUpload'], 10],
-    ['comment_post', [Upload::class, 'saveAvatarMeta'], 10],
+    ['comment_post', [Images::class, 'saveUpload'], 10],
+    ['comment_post', [Upload::class, 'saveUpload'], 10],
     ['woocommerce_review_before', [Images::class, 'displayReviewImage'], 10],
-    ['comment_form_logged_in_after', [Images::class, 'displayUploadFieldAndNonce'], 10],
-    ['comment_form_after_fields', [Images::class, 'displayUploadFieldAndNonce'], 10],
+    ['woocommerce_product_review_comment_form_args', [Form::class, 'args'], 20],
     ['get_avatar', [Display::class, 'displayCustomAvatar'], 5],
     ['get_avatar', [Gravatar::class, 'filterWoocommerceGravatar'], 10],
     ['comment_post', [GravatarCheck::class, 'onCommentPost'], 10],
@@ -181,13 +180,6 @@ $kriHooks = [
 foreach ($kriHooks as [$hook, $cb, $prio]) {
     kri_check("$hook → {$cb[0]}::{$cb[1]} at $prio", has_filter($hook, $cb) === $prio && is_callable($cb));
 }
-
-// The upload handlers run as static callables and pass non-review data through untouched.
-$kriData = ['comment_post_ID' => 0, 'comment_author' => 'x'];
-kri_check('image upload handler passes non-product comments through', Images::handleImageUpload($kriData) === $kriData);
-kri_check('avatar upload handler passes non-product comments through', Upload::handleAvatarUpload($kriData) === $kriData);
-
-kri_check('no enctype footer script before a review form renders', has_action('wp_footer', [Images::class, 'ensureFormEnctypeScript']) === false);
 
 $kriType = WP_Block_Type_Registry::get_instance()->get_registered(Plugin::BLOCK_NAME);
 kri_check('block registered with its render callback', $kriType && $kriType->render_callback === [CuratedReview::class, 'render']);
@@ -607,19 +599,44 @@ try {
     remove_filter('kaupang/review-images/review_list_cap', $capOff);
 
     // --- review form ----------------------------------------------------------
-    // The enctype script follows the upload fields: rendered on a product page with
-    // reviews open, it is queued for the footer.
+    // Rendered through core's comment_form(), so the summary, the moved title and the submit
+    // button's formenctype are checked as a visitor gets them.
     $GLOBALS['wp_query'] = new WP_Query(['p' => $fixture['product_id'], 'post_type' => 'product']);
     $GLOBALS['post']     = get_post($fixture['product_id']);
     if (comments_open()) {
         ob_start();
-        Images::displayUploadFieldAndNonce();
+        comment_form(apply_filters('woocommerce_product_review_comment_form_args', [
+            'title_reply'   => 'KRI title',
+            'comment_field' => '<p><textarea name="comment"></textarea></p>',
+        ]));
         $form = (string) ob_get_clean();
-        kri_check('upload fields render on a product with reviews open', strpos($form, 'wcri_review_image_upload') !== false);
-        kri_check('enctype footer script queued where the form renders', has_action('wp_footer', [Images::class, 'ensureFormEnctypeScript']) === 99);
+        kri_check('the form is a <details> under its own title', (bool) preg_match('#^\s*<details class="kaupang-review-form"><summary><h3 [^>]*>KRI title</h3></summary>.*</details>\s*$#s', $form), $form);
+        kri_check('both upload fields follow the review text', (bool) preg_match('#</textarea>.*wcri_review_image_upload.*wcri_avatar_upload#s', $form));
+        kri_check('the submit button sends files', (bool) preg_match('#<input formenctype="multipart/form-data" name="submit"#', $form));
+
+        ob_start();
+        comment_form(['title_reply' => 'Blog']);
+        kri_check('another comment form is left alone', strpos((string) ob_get_clean(), 'kaupang-review-form') === false);
     } else {
         echo "  skip review form: reviews closed on product {$fixture['product_id']}\n";
     }
+
+    // --- uploads ---------------------------------------------------------------
+    // A review waiting for approval keeps its picture; spam stores none. The file is too large on
+    // purpose: is_uploaded_file() refuses a CLI file, so reaching the size check is the proof.
+    $_FILES['kri'] = ['name' => 'a.jpg', 'type' => 'image/jpeg', 'tmp_name' => '', 'error' => UPLOAD_ERR_OK, 'size' => 2];
+    $kriLog = (string) ini_get('error_log');
+    $kriTmp = (string) tempnam(sys_get_temp_dir(), 'kri');
+    ini_set('error_log', $kriTmp);
+    Media::fromReview('kri', $fixture['comment_id'], 'spam', 1);
+    $kriSpam = (string) file_get_contents($kriTmp);
+    Media::fromReview('kri', $fixture['comment_id'], 0, 1);
+    $kriWaiting = (string) file_get_contents($kriTmp);
+    ini_set('error_log', $kriLog);
+    unlink($kriTmp);
+    unset($_FILES['kri']);
+    kri_check('a spam review stores no picture', $kriSpam === '', $kriSpam);
+    kri_check('a review waiting for approval does', strpos($kriWaiting, 'exceeds') !== false, $kriWaiting);
 } finally {
     $kriLeft = array_filter(array_map(
         static fn($c) => (string) get_comment_meta((int) $c->comment_ID, Gravatar::META_FILE, true),

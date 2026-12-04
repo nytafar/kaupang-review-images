@@ -28,8 +28,8 @@ Review image and avatar uploads for WooCommerce product reviews — customers at
 = For customers =
 
 1. Write a product review as usual
-2. **Your Photo** (optional) — upload an avatar
-3. **Product Image** (optional) — upload a photo of the product
+2. **Product Image** (optional) — upload a photo of the product
+3. **Your Photo** (optional) — upload an avatar
 4. Submit. Both appear with the review once it is approved.
 
 = For administrators =

@@ -6,6 +6,14 @@ is the filter table in README.md.
 
 ## [Unreleased]
 
+### Changed
+- The review form is native markup a theme can style: a `<details>` under the form's own title, two plain file fields after the review text, a stylesheet that is only a zero-specificity floor. One script module replaces the jQuery inline scripts and `review-form-toggle.js`; the form works without script. The `wcri-upload-*` and `wcri-accordion-*` classes are gone (README "The review form").
+- A phone photo over the size limit is scaled down in the browser instead of being dropped without a word.
+
+### Fixed
+- A picture sent with a review that waits for approval (every new customer's first) was never attached to it.
+- A picture sent from a cached product page older than a day was dropped: the upload nonce had expired. Uploads now follow the review itself, as core's comment form does, and are stored after the review is, not before it is accepted.
+
 ### Security
 - `bin/check-review-block.php` and `bin/seed-review-fixtures.php` open with `PHP_SAPI === 'cli' || exit;`, so a web request to one runs nothing (kaupang-docs#41).
 
