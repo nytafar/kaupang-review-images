@@ -4,7 +4,7 @@ Tags: woocommerce, reviews, review images, avatar, gravatar
 Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,6 +58,23 @@ Known cap: the picker requests `per_page=100`, so a product with more than 100 a
 truncates the list.
 
 == Changelog ==
+
+= 2.2.0 – 2026-12-04 =
+
+**Added**
+* An Instagram username on the review form, and, once a product photo is chosen, a box asking whether the shop may use it with credit. The consent is stored with its time and text. An erasure request removes both.
+* Products → Reviews has an "Image" column: the photo, whether it may be used, and the username. It replaces the column on the Comments screen, where WooCommerce lists no reviews.
+
+**Changed**
+* The review form is native markup a theme can style: a `<details>` under the form's own title, two plain file fields after the review text, a stylesheet that is only a zero-specificity floor. One script module replaces the jQuery inline scripts and `review-form-toggle.js`; the form works without script. The `wcri-upload-*` and `wcri-accordion-*` classes are gone (README "The review form").
+* A phone photo over the size limit is scaled down in the browser instead of being dropped without a word.
+
+**Fixed**
+* A picture sent with a review that waits for approval (every new customer's first) was never attached to it.
+* A picture sent from a cached product page older than a day was dropped: the upload nonce had expired. Uploads now follow the review itself, as core's comment form does, and are stored after the review is, not before it is accepted.
+
+**Security**
+* `bin/check-review-block.php` and `bin/seed-review-fixtures.php` open with `PHP_SAPI === 'cli' || exit;`, so a web request to one runs nothing (kaupang-docs#41).
 
 = 2.1.0 – 2026-11-26 =
 

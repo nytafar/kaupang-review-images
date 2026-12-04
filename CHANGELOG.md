@@ -6,6 +6,8 @@ is the filter table in README.md.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-04
+
 ### Added
 - An Instagram username on the review form, and, once a product photo is chosen, a box asking whether the shop may use it with credit. The consent is stored with its time and text. An erasure request removes both.
 - Products → Reviews has an "Image" column: the photo, whether it may be used, and the username. It replaces the column on the Comments screen, where WooCommerce lists no reviews.
