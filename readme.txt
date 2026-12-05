@@ -27,10 +27,13 @@ Review image and avatar uploads for WooCommerce product reviews — customers at
 
 = For customers =
 
-1. Write a product review as usual
-2. **Product Image** (optional) — upload a photo of the product
+1. Open the review form (it sits closed behind its title) and write a review as usual
+2. **Product Image** (optional) — upload a photo of the product. Once one is chosen, a checkbox asks
+   whether the shop may use it in its own content and credit the customer
 3. **Your Photo** (optional) — upload an avatar
-4. Submit. Both appear with the review once it is approved.
+4. **Instagram username** (optional) — `name`, `@name` or a profile link
+5. Submit. Both pictures appear with the review once it is approved; the username and the consent
+   are shown to the shop only.
 
 = For administrators =
 

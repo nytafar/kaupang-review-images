@@ -16,6 +16,12 @@ PSR-4, slash-namespaced `kaupang/review-images/*` seams.
 
 - **Review image uploads** — one photo per review, 2 MB ceiling
 - **Custom avatar uploads** — takes precedence over Gravatar, 1 MB ceiling
+- **Phone photos scaled down in the browser** — a picture over the ceiling is resized (longest edge
+  1600 px, JPEG) before it is sent, instead of being dropped
+- **Photo credit** — an optional Instagram username, and, once a product photo is chosen, a box
+  asking whether the shop may use the photo with credit; the consent is stored with its time and text
+- **Native review form** — `<details>`, `<label>`, `<input type="file">`; works without script, and
+  a theme styles it ([The review form](#the-review-form))
 - **Conditional Gravatar loading** — a review author with no real Gravatar and no upload gets
   *no* `<img>` at all, rather than the default silhouette
 - **Retina avatars** — base size plus a `2x` `srcset`, for both custom uploads and real Gravatars
@@ -32,7 +38,7 @@ PSR-4, slash-namespaced `kaupang/review-images/*` seams.
 ## Requirements
 
 - WordPress 6.7 or higher
-- WooCommerce 9.0 or higher (tested up to 11.0)
+- WooCommerce 9.0 or higher (tested up to 11.1)
 - PHP 8.1 or higher
 
 There are no settings, no options, no admin menu and no REST routes. Everything is configured
@@ -52,10 +58,13 @@ through the filters below. The one scheduled job is the daily Gravatar refresh
 
 ### For customers
 
-1. Write a product review as usual
-2. **Product Image** (optional) — upload a photo of the product
+1. Open the review form (it sits closed behind its title) and write a review as usual
+2. **Product Image** (optional) — upload a photo of the product. Once one is chosen, a checkbox asks
+   whether the shop may use it in its own content and credit the customer
 3. **Your Photo** (optional) — upload an avatar
-4. Submit. Both appear with the review once it is approved.
+4. **Instagram username** (optional) — `name`, `@name` or a profile link
+5. Submit. Both pictures appear with the review once it is approved; the username and the consent
+   are shown to the shop only.
 
 ### For administrators
 
@@ -518,8 +527,11 @@ No custom tables. Comment meta, ordinary attachments, and the Gravatar copies un
 | `_kaupang_review_images_gravatar_checked` (comment meta) | unix time of that answer |
 | `kaupang_review_images_has_gravatar_{md5(email)}` (transient) | legacy (≤ 2.0.0), no longer read; removed by uninstall |
 
-`uninstall.php` deletes the Gravatar meta and copies, the legacy transients and the two jobs. Review photos
-and avatars are customer content and stay.
+`uninstall.php` deletes the Gravatar meta and copies, the legacy transients and the two jobs. Review photos,
+avatars, Instagram usernames and consents are customer content and stay.
+
+A personal-data erasure request that anonymises a review (`wp_anonymize_comment`) also deletes its
+`_review_instagram` and `_review_image_consent`.
 
 Uploads are parented to the product via `media_handle_upload()`; avatar attachments also get
 `_wp_attachment_image_alt`. Both are stored in `comment_post`, also for a review that waits for approval; spam stores nothing.
@@ -570,22 +582,22 @@ prefers them over the `.mo` and an untracked stale cache silently shadows update
 
 Half this plugin had nothing to render against — staging carries 143 reviews and zero
 `_review_image_id`, zero `_review_author_avatar_id` — so there are two PHP-native scripts in
-`bin/`. Run them as the site user, never as root.
+`bin/`. Run them as the site user through `gp wp` (the site's own PHP), never as root.
 
 ```bash
 # Seed one approved review with a rating, the verified flag, a review image and a custom avatar.
 # Idempotent; `clean` removes the review and both attachments again.
-sudo -u myrvann wp --path=/var/www/staging.myrvann.no/htdocs \
-  eval-file wp-content/plugins/kaupang-review-images/bin/seed-review-fixtures.php
-sudo -u myrvann wp --path=/var/www/staging.myrvann.no/htdocs \
-  eval-file wp-content/plugins/kaupang-review-images/bin/seed-review-fixtures.php clean
+gp wp staging.myrvann.no \
+  eval-file /var/www/staging.myrvann.no/htdocs/wp-content/plugins/kaupang-review-images/bin/seed-review-fixtures.php
+gp wp staging.myrvann.no \
+  eval-file /var/www/staging.myrvann.no/htdocs/wp-content/plugins/kaupang-review-images/bin/seed-review-fixtures.php clean
 
 # The runnable check: asserts the load map (boot loads two files, every hook registered,
 # block assets on render only, no admin assets on a foreign screen), then seeds its own
 # fixture, asserts the block, the avatar chain, the Gravatar cache and the list cap, trashes it
 # in a finally block, and exits non-zero on failure.
-sudo -u myrvann wp --path=/var/www/staging.myrvann.no/htdocs \
-  eval-file wp-content/plugins/kaupang-review-images/bin/check-review-block.php
+gp wp staging.myrvann.no \
+  eval-file /var/www/staging.myrvann.no/htdocs/wp-content/plugins/kaupang-review-images/bin/check-review-block.php
 ```
 
 No PHPUnit, no fixtures framework — the smallest thing that goes red if the block, the
@@ -598,100 +610,7 @@ the first statement of a script. Both say so in a comment — do not "fix" it ba
 
 ## Changelog
 
-### 2.0.0 - 2026-09-01
-
-Two breaking changes — the rename and the hook removal — hence the major bump.
-
-- **BREAKING**: renamed `woocommerce-review-images` → `kaupang-review-images`. Folder, entry
-  file, text domain, GitHub repo. Every `wcri_*` filter is now `kaupang/review-images/*`.
-- **BREAKING**: the five `woocommerce_review_meta_{start,author,after_author,after_verified,end}`
-  actions **no longer exist**. `custom-review-meta.php` replaced WooCommerce's
-  `woocommerce_review_display_meta` renderer wholesale just to emit them, and the only consumer
-  anywhere was the myrvann theme moving a gravatar. WooCommerce's own renderer runs again and the
-  avatar returns to `woocommerce_review_before`. They are not renamed, deprecated or shimmed:
-  no third party fires or consumes them, and impersonating a core hook only misleads whoever
-  greps WooCommerce for it. `kaupang/review-images/display_avatar_in_meta` and
-  `WC_Review_Images_Avatar_Display::display_avatar_in_review_meta()` go with them.
-- **NEW**: the **Curated Review** block (`kaupang-review-images/curated-review`) — one
-  hand-picked review, nine toggles, the `kaupang-review__*` class contract, a zero-specificity
-  floor, and three style variations for a theme to hang chrome on.
-  Kill switch: `kaupang/review-images/enable_block`.
-- **FIXED**: a review whose author has **no email address** rendered the default mystery-person.
-  The conditional-Gravatar branch only suppressed when an address was present and had no
-  Gravatar — but no address means no Gravatar can exist, so that was the case most in need of
-  suppressing.
-- **FIXED**: the avatar gate asked the wrong question. Both `get_avatar` filters early-returned
-  unless `is_product()`, so the custom-upload → real-Gravatar → nothing chain never ran off a
-  product page — exactly where the default silhouette this plugin exists to suppress would show.
-  The gate now tests whether the *comment* is a product review (`Support\Comments`). A latent bug
-  went with it: a numeric `$id_or_email` in `get_avatar()` is a *user* id, and the old code read
-  it as a comment id.
-- **CHANGED**: Composer-less PSR-4 (`Kaupang\ReviewImages\` → `includes/`), `strict_types=1`,
-  `KAUPANG_REVIEW_IMAGES_{VERSION,FILE,DIR,URL}`, boot wiring in `includes/Plugin.php`.
-- **CHANGED**: requirements raised to PHP 8.1 / WordPress 6.7 / WooCommerce 9.0.
-- **NEW**: `Reviews\Images::getImageIds()` accessor; every `_review_image_id` call site routes
-  through it and loop, so multi-image support is a storage change away.
-- **NEW**: `Support\Media::ingest()` — one shared size → MIME → `media_handle_upload()` path
-  replacing the two near-identical upload handlers, and one copy of the MIME allowlist.
-- **CHANGED**: asset versions come from `filemtime()` instead of a frozen `'1.2.1'` literal that
-  had already drifted from the header.
-- **REMOVED**: the ~30-line bespoke `.mo` candidate-probing loader, the dead
-  `display_avatar_upload_field()`, and the `WP_DEBUG` footer probe.
-- **DOCS**: two defaults were documented wrongly before this release —
-  `display_avatar_in_meta` was documented `true` but was always `false` (moot: it is deleted),
-  and `gravatar_base_size` was documented `200` but has always been `120`.
-
-### 1.2.0 - 2025-10-27
-- **NEW**: Added custom avatar upload functionality for review authors
-- **NEW**: Custom avatars take precedence over Gravatar images
-- **NEW**: Extended conditional display logic to custom avatars
-- **NEW**: Separate modular classes for avatar upload and display
-- **IMPROVED**: Better code organization with dedicated includes directory
-- **IMPROVED**: Enhanced extensibility with new filters and hooks
-- Added `wcri_enable_avatar_upload` filter
-- Added `wcri_avatar_upload_field_label_text` filter
-- Added `wcri_avatar_base_size` filter
-- Added `wcri_custom_avatar_html` filter
-- Added `wcri_display_avatar_in_meta` filter
-
-### 1.1.1 - 2025-05-22
-- Fixed critical bug in conditional Gravatar display
-- Improved Gravatar detection and caching mechanism
-- Fixed HTTP status code validation for Gravatar existence check
-- Enhanced error handling for Gravatar display
-
-### 1.1.0 - 2025-05-20
-- Added granular hooks for customizing review meta output
-- New hooks: `woocommerce_review_meta_start`, `woocommerce_review_meta_author`, 
-  `woocommerce_review_meta_after_author`, `woocommerce_review_meta_after_verified`,
-  and `woocommerce_review_meta_end`
-- Improved customization options for review display
-
-### 1.0.3 - 2025-05-20
-- Added ability to completely disable review images functionality via filter
-- Improved documentation for all available filters
-- Reorganized filter documentation for better readability
-
-### 1.0.2 - 2025-05-19
-- Added configurable Gravatar size via filter
-- Added option to completely disable Gravatar functionality
-- Improved Gravatar handling and documentation
-- Updated WordPress and WooCommerce version requirements
-- Added proper documentation and filters
-
-### 1.0.1 - 2025-05-19
-- Added conditional Gravatar loading (only shows for users with custom Gravatars)
-- Fixed image display in admin comments list
-- Added basic security checks
-- Improved code documentation
-
-### 1.0.0 - 2025-05-18
-- Initial release
-- Basic image upload functionality
-- Admin interface for managing review images
-
-> Changelog entries below 2.0.0 are history. The hooks and `wcri_*` filter names they mention no
-> longer exist — the current API is the filter table above.
+See [CHANGELOG.md](CHANGELOG.md), the one changelog (it also feeds `readme.txt`).
 
 ## Upgrade notice
 
