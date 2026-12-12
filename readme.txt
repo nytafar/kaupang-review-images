@@ -2,7 +2,7 @@
 Contributors: lassejellum
 Tags: woocommerce, reviews, review images, avatar, gravatar
 Requires at least: 6.7
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 2.2.0
 License: GPL-2.0-or-later

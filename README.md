@@ -334,7 +334,7 @@ on a product.
 No schema.org microdata, no JSON-LD, deliberately. Designation is carried by HTML semantics
 instead: `<article>` around a `<blockquote cite>`, `<cite>` for the reviewer, `<time datetime>`
 for the date, the rating as real text behind an `aria-label`. The reasoning and its primary
-sources are recorded in `docs/suite-seams/kaupang-review-images.md` — read that before adding
+sources are recorded in `docs/suite/seams/kaupang-review-images.md` — read that before adding
 schema back.
 
 ## The review form
