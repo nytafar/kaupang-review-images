@@ -17,9 +17,9 @@ defined('ABSPATH') || exit;
 
 final class Upload
 {
-    public const META_KEY_AVATAR_ID = '_review_author_avatar_id';
+    public const string META_KEY_AVATAR_ID = '_review_author_avatar_id';
 
-    public const MAX_AVATAR_SIZE_BYTES = 1 * 1024 * 1024; // 1MB
+    public const int MAX_AVATAR_SIZE_BYTES = 1 * 1024 * 1024; // 1MB
 
     /**
      * comment_post: store the profile picture sent with a review.

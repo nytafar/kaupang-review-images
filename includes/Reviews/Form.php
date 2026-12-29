@@ -23,10 +23,10 @@ defined('ABSPATH') || exit;
 
 final class Form
 {
-    public const MODULE = '@kaupang/review-images/form';
+    public const string MODULE = '@kaupang/review-images/form';
 
     /** "name", "@name" or a profile link. The field's pattern attribute and the server share it. */
-    public const INSTAGRAM_PATTERN = '\s*(?:\S*instagram\.com/)?@?([A-Za-z0-9._]{1,30})/?(?:\?\S*)?\s*';
+    public const string INSTAGRAM_PATTERN = '\s*(?:\S*instagram\.com/)?@?([A-Za-z0-9._]{1,30})/?(?:\?\S*)?\s*';
 
     private static string $title = '';
 

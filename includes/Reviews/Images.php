@@ -15,9 +15,9 @@ defined('ABSPATH') || exit;
 
 final class Images
 {
-    public const META_KEY_IMAGE_ID = '_review_image_id';
+    public const string META_KEY_IMAGE_ID = '_review_image_id';
 
-    public const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
+    public const int MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2MB
 
     public static function woocommerceMissingNotice(): void
     {

@@ -6,6 +6,9 @@ is the filter table in README.md.
 
 ## [Unreleased]
 
+### Changed
+- Requires PHP 8.5. Every class constant has its type.
+
 ## [2.2.0] - 2026-12-04
 
 ### Added

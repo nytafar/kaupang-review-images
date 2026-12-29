@@ -33,7 +33,7 @@ defined('ABSPATH') || exit;
 final class Plugin
 {
     // Here, not on CuratedReview: reading CuratedReview::BLOCK_NAME would load the class on every request.
-    public const BLOCK_NAME = 'kaupang-review-images/curated-review';
+    public const string BLOCK_NAME = 'kaupang-review-images/curated-review';
 
     public static function boot(): void
     {

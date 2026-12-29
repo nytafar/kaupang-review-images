@@ -30,13 +30,13 @@ defined('ABSPATH') || exit;
 
 final class ListCap
 {
-    public const HANDLE         = 'kaupang-review-images-list';
-    public const CLASS_OVERFLOW = 'kaupang-reviews__overflow';
-    public const CLASS_OPEN     = 'kaupang-reviews--open';
-    public const CLASS_EXPANDED = 'kaupang-review--expanded';
+    public const string HANDLE         = 'kaupang-review-images-list';
+    public const string CLASS_OVERFLOW = 'kaupang-reviews__overflow';
+    public const string CLASS_OPEN     = 'kaupang-reviews--open';
+    public const string CLASS_EXPANDED = 'kaupang-review--expanded';
 
     /** Hiding one or two reviews behind a button costs more than it saves: show them. */
-    public const MIN_HIDDEN = 3;
+    public const int MIN_HIDDEN = 3;
 
     private static int $cap = 0;
 

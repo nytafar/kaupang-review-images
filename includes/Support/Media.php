@@ -21,7 +21,7 @@ final class Media
      *
      * @var array<string, string>
      */
-    public const ALLOWED_MIME_TYPES = [
+    public const array ALLOWED_MIME_TYPES = [
         'jpg|jpeg|jpe' => 'image/jpeg',
         'gif'          => 'image/gif',
         'png'          => 'image/png',

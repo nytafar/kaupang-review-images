@@ -23,30 +23,30 @@ defined('ABSPATH') || exit;
 final class Gravatar
 {
     /** Comment meta: 'yes' or 'no', written by GravatarCheck, never on a page view. */
-    public const META_HAS = '_kaupang_review_images_gravatar';
+    public const string META_HAS = '_kaupang_review_images_gravatar';
 
     /**
      * Comment meta: the local copy, "{stem}.{ext}". The files are {stem}@1x.{ext} and {stem}@2x.{ext}
      * (the avatar size and twice it) and {stem}@full.{ext} (FULL_SIZE px).
      */
-    public const META_FILE = '_kaupang_review_images_gravatar_file';
+    public const string META_FILE = '_kaupang_review_images_gravatar_file';
 
     /** Comment meta: unix time of the last lookup. */
-    public const META_CHECKED = '_kaupang_review_images_gravatar_checked';
+    public const string META_CHECKED = '_kaupang_review_images_gravatar_checked';
 
     /** Under the uploads base directory. */
-    public const SUBDIR = 'kaupang-review-images/gravatars';
+    public const string SUBDIR = 'kaupang-review-images/gravatars';
 
-    private const TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+    private const array TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
 
     /** The largest size gravatar.com serves. There is no "original": it scales smaller uploads up to this. */
-    public const FULL_SIZE = 2048;
+    public const int FULL_SIZE = 2048;
 
     /** The stored copies. fetch() downloads 2x first: its 404 answers "no Gravatar" before the larger download. */
-    public const DENSITIES = ['1x', '2x', 'full'];
+    public const array DENSITIES = ['1x', '2x', 'full'];
 
     /** Per download. A 2048 px PNG can run to several MB; it is stored as WebP. */
-    private const MAX_BYTES = 8 * 1024 * 1024;
+    private const int MAX_BYTES = 8 * 1024 * 1024;
 
     /**
      * Is there a local copy of this review author's Gravatar?

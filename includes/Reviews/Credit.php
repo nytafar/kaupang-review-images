@@ -15,10 +15,10 @@ defined('ABSPATH') || exit;
 
 final class Credit
 {
-    public const META_KEY_INSTAGRAM = '_review_instagram';
+    public const string META_KEY_INSTAGRAM = '_review_instagram';
 
     /** ['time' => unix time, 'text' => what the customer said yes to]. */
-    public const META_KEY_CONSENT = '_review_image_consent';
+    public const string META_KEY_CONSENT = '_review_image_consent';
 
     /**
      * comment_post, after Images::saveUpload(): a consent without a stored photo is not kept.

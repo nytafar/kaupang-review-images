@@ -8,7 +8,7 @@
  * Author URI:  https://jellum.net
  * Text Domain: kaupang-review-images
  * Domain Path: /languages
- * Requires PHP: 8.1
+ * Requires PHP: 8.5
  * Requires at least: 6.7
  * Requires Plugins: woocommerce
  * WC requires at least: 9.0

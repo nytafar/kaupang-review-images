@@ -29,15 +29,15 @@ defined('ABSPATH') || exit;
 
 final class GravatarCheck
 {
-    public const HOOK_CHECK   = 'kaupang_review_images_check_gravatar';
-    public const HOOK_REFRESH = 'kaupang_review_images_refresh_gravatars';
-    public const GROUP        = 'kaupang-review-images';
+    public const string HOOK_CHECK   = 'kaupang_review_images_check_gravatar';
+    public const string HOOK_REFRESH = 'kaupang_review_images_refresh_gravatars';
+    public const string GROUP        = 'kaupang-review-images';
 
     /** A Gravatar is added or removed rarely; a month-old answer is good enough. */
-    public const RECHECK_DAYS = 30;
+    public const int RECHECK_DAYS = 30;
 
     /** Checks the daily job queues at most; the rest wait for the next day. */
-    private const REFRESH_BATCH = 200;
+    private const int REFRESH_BATCH = 200;
 
     /**
      * comment_post: a review approved on submit (a logged-in customer, or moderation off).

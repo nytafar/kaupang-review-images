@@ -27,7 +27,7 @@ defined('ABSPATH') || exit;
 
 final class CuratedReview
 {
-    public const BLOCK_NAME = Plugin::BLOCK_NAME;
+    public const string BLOCK_NAME = Plugin::BLOCK_NAME;
 
     /**
      * @param array<string, mixed> $attributes
