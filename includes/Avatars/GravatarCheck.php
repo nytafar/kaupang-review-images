@@ -5,7 +5,7 @@
  * A reviewer's Gravatar is fetched from gravatar.com in the background, stored
  * under uploads (Gravatar::store()), and recorded on the review as comment meta,
  * which the comment loop primes. A page view only reads that meta and serves the
- * local copy (Gravatar::filterWoocommerceGravatar()).
+ * local copy (Picture).
  *
  * One download per address: a check applies to every review by the same author
  * email, so they share one copy, and an old copy is deleted only once no review
@@ -83,7 +83,7 @@ final class GravatarCheck
     public static function queue(int $commentId): void
     {
         $comment = get_comment($commentId);
-        if (!$comment || !Comments::onProductPage($comment)) {
+        if (!$comment || !Comments::onProduct($comment)) {
             return;
         }
 
@@ -105,11 +105,21 @@ final class GravatarCheck
     public static function check($commentId): ?bool
     {
         $comment = get_comment((int) $commentId);
-        if (!$comment || !Comments::onProductPage($comment)) {
+        if (!$comment || !Comments::onProduct($comment)) {
             return null;
         }
 
-        $email   = (string) $comment->comment_author_email;
+        $email = (string) $comment->comment_author_email;
+        $ids   = Gravatar::sameAuthor($comment);
+        if (array_any($ids, static fn (int $id): bool => get_comment_meta($id, Gravatar::META_HAS, true) === Gravatar::REMOVED)) {
+            foreach ($ids as $id) {
+                update_comment_meta($id, Gravatar::META_HAS, Gravatar::REMOVED);
+                update_comment_meta($id, Gravatar::META_CHECKED, time());
+            }
+
+            return false;
+        }
+
         $fetched = Gravatar::fetch($email);
         $file    = $fetched ? Gravatar::store($email, $fetched) : '';
         if ($fetched === null || $file === null) {
@@ -118,7 +128,6 @@ final class GravatarCheck
             return null;
         }
 
-        $ids = self::sameAuthor($comment);
         $old = [];
         foreach ($ids as $id) {
             $old[] = (string) get_comment_meta($id, Gravatar::META_FILE, true);
@@ -127,12 +136,7 @@ final class GravatarCheck
             $file !== '' ? update_comment_meta($id, Gravatar::META_FILE, $file) : delete_comment_meta($id, Gravatar::META_FILE);
         }
 
-        // Every review by this address now points at $file, so an older copy is unreferenced.
-        foreach (array_unique(array_filter($old)) as $stale) {
-            if ($stale !== $file) {
-                Gravatar::deleteFiles($stale);
-            }
-        }
+        array_map(Gravatar::release(...), array_unique($old)); // every review by this address now has $file
 
         return $file !== '';
     }
@@ -149,49 +153,18 @@ final class GravatarCheck
     }
 
     /**
-     * delete_comment: a review deleted for good takes its Gravatar copy along, unless another review still uses it.
+     * deleted_comment: a review deleted for good takes its Gravatar copy along, unless another review still has it.
+     *
+     * WordPress has deleted the comment's meta by then, so delete_comment remembers the file.
      *
      * @param int|string $commentId
      */
     public static function onDelete($commentId): void
     {
         $file = (string) get_comment_meta((int) $commentId, Gravatar::META_FILE, true);
-        if ($file === '') {
-            return;
+        if ($file !== '') {
+            add_action('deleted_comment', static fn () => Gravatar::release($file));
         }
-
-        $others = get_comments([
-            'meta_key'       => Gravatar::META_FILE,
-            'meta_value'     => $file,
-            'comment__not_in' => [(int) $commentId],
-            'status'         => 'all',
-            'count'          => true,
-        ]);
-        if ((int) $others === 0) {
-            Gravatar::deleteFiles($file);
-        }
-    }
-
-    /**
-     * The comment and every other review or reply on a product by the same author email.
-     *
-     * @return array<int, int>
-     */
-    private static function sameAuthor(\WP_Comment $comment): array
-    {
-        $ids = [(int) $comment->comment_ID];
-        if ((string) $comment->comment_author_email !== '') {
-            $ids = array_merge($ids, array_map('intval', (array) get_comments([
-                'type__in'                  => ['review', 'comment'],
-                'author_email'              => $comment->comment_author_email,
-                'post_type'                 => 'product',
-                'status'                    => 'all',
-                'fields'                    => 'ids',
-                'update_comment_meta_cache' => false,
-            ])));
-        }
-
-        return array_values(array_unique($ids));
     }
 
     /** The HOOK_REFRESH handler: queue a check for every review that is due. */

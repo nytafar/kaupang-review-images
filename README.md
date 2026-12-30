@@ -1,7 +1,7 @@
 # Kaupang Review Images
 
 [![WooCommerce 9.0+](https://img.shields.io/badge/WooCommerce-9.0+-a46497.svg)](https://woocommerce.com/)
-[![PHP 8.1+](https://img.shields.io/badge/PHP-8.1+-8892BF.svg)](https://php.net/)
+[![PHP 8.5+](https://img.shields.io/badge/PHP-8.5+-8892BF.svg)](https://php.net/)
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
 Customers attach a product photo and a profile picture to their WooCommerce review; both are
@@ -39,7 +39,7 @@ PSR-4, slash-namespaced `kaupang/review-images/*` seams.
 
 - WordPress 6.7 or higher
 - WooCommerce 9.0 or higher (tested up to 11.1)
-- PHP 8.1 or higher
+- PHP 8.5 or higher
 
 There are no settings, no options, no admin menu and no REST routes. Everything is configured
 through the filters below. The one scheduled job is the daily Gravatar refresh
@@ -70,8 +70,9 @@ through the filters below. The one scheduled job is the daily Gravatar refresh
 
 Go to **Products → Reviews**. The "Image" column shows the review photo, whether the customer lets the shop use it,
 and their Instagram username; opening a review shows the
-"Review Image" and "Review Author Avatar" meta boxes. Uploads are ordinary attachments, so they
-are managed and deleted from the Media Library like anything else.
+"Review Image" and "Review Author Avatar" meta boxes. Under each stands a link that removes
+what is kept, one thing at a time: the photo, the profile picture, the username and consent, the copy of the Gravatar
+([What a review keeps](#what-a-review-keeps)).
 
 ### For editors — the Curated Review block
 
@@ -303,7 +304,7 @@ Notes on what is actually emitted:
   span, as in WooCommerce's own review-rating template; there is no second `aria-label` on the
   wrapping `<p>` competing with it.
 - The avatar comes back from `get_avatar()`, which runs the full custom-upload → real-Gravatar →
-  nothing chain, so it carries the chain's own classes (`avatar avatar-custom wcri-custom-avatar`
+  nothing chain, so it carries the chain's own classes (`avatar photo`, and `wcri-custom-avatar`
   or `wcri-gravatar`) in addition to `kaupang-review__avatar`. When the chain returns nothing, no
   `<img>` is emitted.
 - `kaupang-review__product` and its `<a>` only render when the product still exists.
@@ -406,9 +407,9 @@ lookup).
 - **What renders**: a custom upload, else the local copy, else no `<img>` at all. Never a
   gravatar.com URL, including when a copy is recorded but missing.
 - **Which comments**: everything in a product's review list, reviews and the shop's replies to them
-  (`Comments::onProductPage()`). Uploads, review images and the block stay review-only.
-- **The files**: `{key}-{v}@1x.webp` and `@2x.webp`, at `gravatar_base_size` (120) and twice it,
-  plus `@full.webp` at 2048 px for anything that shows a reviewer large (`Gravatar::fullUrl()`).
+  (`Comments::onProduct()`). The block shows reviews only.
+- **The files**: `{key}-{v}@1x.webp` and `@2x.webp`, at `avatar_base_size` (120) and twice it,
+  plus `@full.webp` at 2048 px for anything that shows a reviewer large (`Picture::of()`).
   2048 is the largest gravatar.com serves; it has no "original" and scales smaller uploads up, so
   a full copy is 2048 px whatever was uploaded. As WebP a full copy runs 100–600 kB.
   `key` is a keyed hash (`wp_salt('auth')`) of the address, `v` a hash of the image, so a changed
@@ -417,6 +418,7 @@ lookup).
 - **One copy per address**: a check updates every review and reply by that author email; an old
   copy is deleted once nothing points at it. A review deleted for good takes its copy along unless
   another still uses it. A removed Gravatar deletes the copy.
+- **Taken away on request**: a copy the shop removes, or an erasure removes, is not fetched again for that address.
 - **When**: approve, submit-approved or edit → one async Action Scheduler action
   (`kaupang_review_images_check_gravatar`, unique while pending; inline without Action
   Scheduler). Daily (`kaupang_review_images_refresh_gravatars`, recurring, group
@@ -436,32 +438,25 @@ Every filter this plugin defines, with the default it actually applies. All are 
 | Filter | Args | Default | Applied in |
 |---|---|---|---|
 | `kaupang/review-images/enable_review_images` | `bool $enabled` | `true` | `includes/Plugin.php` |
-| `kaupang/review-images/enable_avatar_upload` | `bool $enabled` | `true` | `includes/Plugin.php`, `includes/Reviews/Form.php` |
-| `kaupang/review-images/enable_avatar_display` | `bool $enabled` | `true` | `includes/Plugin.php` |
-| `kaupang/review-images/enable_conditional_gravatars` | `bool $enabled` | `true` | `includes/Plugin.php`, `includes/Avatars/Display.php`, `includes/Avatars/Gravatar.php` |
+| `kaupang/review-images/enable_avatar_upload` | `bool $enabled` | `true` | `includes/Reviews/Pictures.php` |
+| `kaupang/review-images/enable_avatar_display` | `bool $enabled` | `true` | `includes/Plugin.php`, `includes/Avatars/Picture.php` |
+| `kaupang/review-images/enable_conditional_gravatars` | `bool $enabled` | `true` | `includes/Plugin.php`, `includes/Avatars/Picture.php` |
 | `kaupang/review-images/enable_block` | `bool $enabled` | `true` | `includes/Plugin.php` |
 | `kaupang/review-images/enqueue_styles` | `bool $enabled` | `true` | `includes/Reviews/Form.php` |
 | `kaupang/review-images/enqueue_block_styles` | `bool $enabled` | `true` | `includes/Plugin.php` |
 | `kaupang/review-images/upload_field_label` | `string $label`, `WP_Post $product` | `'Product Image'` | `includes/Reviews/Form.php` |
 | `kaupang/review-images/avatar_upload_field_label` | `string $label`, `WP_Post $product` | `'Your Photo'` | `includes/Reviews/Form.php` |
 | `kaupang/review-images/image_consent_text` | `string $text` | 'Yes, you can use my product photo…' | `includes/Reviews/Form.php` |
-| `kaupang/review-images/avatar_base_size` | `int $px` | `120` | `includes/Avatars/Display.php`, `includes/Block/CuratedReview.php` |
-| `kaupang/review-images/gravatar_base_size` | `int $px` | `120` (the local copy is this and 2×) | `includes/Avatars/Gravatar.php` |
+| `kaupang/review-images/avatar_base_size` | `int $px` | `120`, for a profile picture and a Gravatar; 2× is for dense screens | `includes/Avatars/Picture.php` |
 | `kaupang/review-images/review_list_cap` | `int $cap`, `WC_Product $product` | `8` (0 = off) | `includes/Reviews/ListCap.php` |
 | `kaupang/review-images/review_clamp_lines` | `int $lines`, `WC_Product $product` | `8` (0 = off) | `includes/Reviews/ListCap.php` |
-| `kaupang/review-images/custom_avatar_html` | `string $html`, `int $commentId`, `int $avatarId`, `int\|string $size` | the built `<img>` | `includes/Avatars/Display.php` |
+| `kaupang/review-images/custom_avatar_html` | `string $html`, `int $commentId`, `int $avatarId`, `int $size` | the built `<img>` | `includes/Avatars/Picture.php` |
 
 ### When the gates are evaluated
 
-The four `enable_*` module gates in `Plugin::boot()` run at **plugin-load time**, so only an
-mu-plugin or an earlier-loading plugin can flip them — a theme's `functions.php` runs too late.
-That timing is inherited from before the Kaupang conversion, not new.
-
-`enable_block` and `enqueue_block_styles` are different: both are applied inside the `init`
-callback, so a theme *can* flip them.
-`enable_avatar_upload` (in the form renderer), `enable_conditional_gravatars` (in the two
-`get_avatar` filters) and `enqueue_styles` are all re-evaluated at render time and are themeable
-too.
+Late in `after_setup_theme` (`Plugin::wire()`), so a theme's `functions.php`, a plugin or an mu-plugin can flip them.
+`enable_block` and `enqueue_block_styles` are asked on `init`, and those the form, the pictures and the styles use again
+when they render.
 
 ### Examples
 
@@ -471,9 +466,6 @@ add_filter('kaupang/review-images/enable_block', '__return_false');
 
 // Serve 96px avatars (and 192px for retina).
 add_filter('kaupang/review-images/avatar_base_size', fn() => 96);
-
-// Same for real Gravatars.
-add_filter('kaupang/review-images/gravatar_base_size', fn() => 96);
 
 // Show default Gravatars again, silhouettes and all.
 add_filter('kaupang/review-images/enable_conditional_gravatars', '__return_false');
@@ -498,18 +490,12 @@ Public statics worth knowing about; everything else is internal.
 
 | Call | Returns |
 |---|---|
-| `Reviews\Images::getImageIds(int $commentId)` | `int[]` — attachment ids of the review's images. Zero or one element today; an array from day one so multi-image upload later is a storage change only. |
-| `Avatars\Upload::getCommentAvatarId(int $commentId)` | `int\|false` |
-| `Avatars\Upload::hasCustomAvatar(int\|WP_Comment $comment)` | `bool` |
-| `Avatars\Upload::getCommentAvatarUrl(int $commentId, $size)` | `string\|false` |
-| `Avatars\Display::getCustomAvatarHtml(int $commentId, $size, string $alt)` | `string` — the custom upload only, *not* the Gravatar fallback. Use `get_avatar()` if you want the whole chain. |
-| `Avatars\Display::getAvatarUrl($comment, $size)` | `string\|false` — custom upload, else the local Gravatar copy. Never a gravatar.com URL. |
-| `Avatars\Gravatar::hasGravatar(WP_Comment $comment)` | `bool` — is there a local copy; never a remote call. |
-| `Avatars\Gravatar::localUrls(WP_Comment $comment)` | `?array` — `[1x URL, 2x URL]` of the local copy. |
-| `Avatars\Gravatar::fullUrl(WP_Comment $comment)` | `?string` — the 2048 px copy. `Display::getAvatarUrl()` returns it for a size above 2× base. |
+| `Avatars\Picture::of(WP_Comment $comment)` | `?array` — the picture beside a review, or null for none: `class`, `src`, `src2x`, `full`. The one sent with it, else the local copy of the Gravatar. `get_avatar()` gives the `<img>`. |
+| `Reviews\Pictures::photo(int $commentId, $size, array $attributes)` | `string` — the product photo as an `<img>`, or `''`. |
+| `Reviews\Kept::Photo->has(int $commentId)`, `->value()`, `->forget()` | What a review keeps, one case for each: `Portrait`, `Photo`, `Instagram`, `Gravatar`. |
 | `Avatars\Gravatar::fetch(string $email)` | `array\|false\|null` — download all three sizes; `false` = no Gravatar, `null` = unanswered. Background only. |
 | `Avatars\GravatarCheck::check(int $commentId)` | `?bool` — download and store the copy for that comment's author, applied to all their reviews. |
-| `Support\Comments::asProductReview(WP_Comment $comment)` | `?WP_Comment` — the "is this a product review" gate. |
+| `Support\Comments::review(WP_Comment $comment)` | `?WP_Comment` — the "is this a product review" gate. |
 
 ## Data storage
 
@@ -522,16 +508,28 @@ No custom tables. Comment meta, ordinary attachments, and the Gravatar copies un
 | `_review_author_avatar_id` (comment meta) | attachment id of the custom avatar |
 | `_review_instagram` (comment meta) | Instagram username to credit, without the @ |
 | `_review_image_consent` (comment meta) | `['time', 'text']`: the customer lets the shop use the photo; absent means no |
-| `_kaupang_review_images_gravatar` (comment meta) | `'yes'`/`'no'`: does the author have a real Gravatar |
+| `_kaupang_review_images_gravatar` (comment meta) | `'yes'`/`'no'`: does the author have a real Gravatar; `'removed'`: taken away on request, never fetched again |
 | `_kaupang_review_images_gravatar_file` (comment meta) | the local copy, `{key}-{v}.webp` |
 | `_kaupang_review_images_gravatar_checked` (comment meta) | unix time of that answer |
 | `kaupang_review_images_has_gravatar_{md5(email)}` (transient) | legacy (≤ 2.0.0), no longer read; removed by uninstall |
 
-`uninstall.php` deletes the Gravatar meta and copies, the legacy transients and the two jobs. Review photos,
-avatars, Instagram usernames and consents are customer content and stay.
+### What a review keeps
 
-A personal-data erasure request that anonymises a review (`wp_anonymize_comment`) also deletes its
-`_review_instagram` and `_review_image_consent`.
+`Reviews\Kept` is the one list of what is kept about a reviewer beyond WordPress' own comment, with what removing each means:
+
+| | Removed on its own (the review's screen) | Erasure of a person's data | The review is deleted | Uninstall |
+|---|---|---|---|---|
+| Profile picture | the attachment and its files | removed | stays in the media library | stays |
+| Product photo, and the consent to use it | the attachment and its files; the username stays | removed | stays in the media library | stays |
+| Instagram username, and the consent | both | removed | goes with the review | stays |
+| Copy of the Gravatar | the files, for every review by the address, and it is not fetched again | removed | removed when no other review has it | removed |
+
+A picture that another review has too, or that a product uses as its own, keeps its file and only leaves the review.
+
+WooCommerce leaves product reviews out of every comment query that doesn't ask for them, and WordPress' own exporter and
+eraser of comments don't ask: without `Reviews\Personal` a person's reviews are neither exported nor erased, name and address
+included. It runs WordPress' own two functions once more over the reviews only; the export adds what is kept, and
+`wp_anonymize_comment` removes it. Another plugin that answers that filter with anything but `true` keeps the review as it is.
 
 Uploads are parented to the product via `media_handle_upload()`; avatar attachments also get
 `_wp_attachment_image_alt`. Both are stored in `comment_post`, also for a review that waits for approval; spam stores nothing.
@@ -540,17 +538,17 @@ Uploads are parented to the product via `media_handle_upload()`; avatar attachme
 
 What a request loads from this plugin (`tools/load-budget.php`, measured with
 `wp kaupang-assets audit --plugins=kaupang-review-images --budget`). Every hook is registered in
-`Plugin::boot()` with a class-string callable, so a module loads only when its hook fires.
+`Plugin::wire()` with a class-string callable, so a module loads only when its hook fires.
 
 | Context / page type | Modules (beyond main file + `Plugin`) | Assets | Autoloaded options |
 |---|---|---|---|
 | Guest page with no review and no block (shop, category, cart, checkout, account, …) | none (2 files) | none | none |
-| Product page, reviews open | `Reviews/Form` (style, upload fields) with `Reviews/Images` and `Avatars/Upload` (size limits), `Support/Media` (asset versions), the nb_NO catalogue (form strings); per shown review `Avatars/Display`, `Avatars/Upload`, `Avatars/Gravatar`, `Support/Comments` (avatar chain); `Reviews/ListCap` (decides the cap). Budget 11. | `kaupang-review-images` (CSS), the `@kaupang/review-images/form` module where the form renders; on a product with reviews `kaupang-review-images-list` (inline cap/clamp rules + deferred JS) | none |
+| Product page, reviews open | `Reviews/Form` (style, upload fields) with `Reviews/Pictures` and `Reviews/Kept` (fields, size limits), `Support/Media` (asset versions), the nb_NO catalogue (form strings); per shown review `Avatars/Picture`, `Avatars/Gravatar`, `Support/Comments`; `Reviews/ListCap` (decides the cap). Budget 11. | `kaupang-review-images` (CSS), the `@kaupang/review-images/form` module where the form renders; on a product with reviews `kaupang-review-images-list` (inline cap/clamp rules + deferred JS) | none |
 | Approve / edit a review, Action Scheduler run, WP-CLI | `Avatars/GravatarCheck` on its hooks | — | — |
-| Page with the Curated Review block | `Block/CuratedReview`, `Support/Comments`, `Reviews/Images` (image ids), the catalogue ("Read more", dates); with `showAvatar` also the three `Avatars/*`. Budget 9. | block `style` (core inlines it) and the `…-view-script-module` module, both enqueued by core on render | none |
-| `wp-comments-post.php` (review submit) | `Reviews/Images`, `Avatars/Upload`, `Reviews/Credit`, `Support/Media` on `comment_post` | — | — |
+| Page with the Curated Review block | `Block/CuratedReview`, `Support/Comments`, `Reviews/Kept` and `Reviews/Pictures`, the catalogue ("Read more", dates); with `showAvatar` also `Avatars/Picture` and `Avatars/Gravatar`. Budget 9. | block `style` (core inlines it) and the `…-view-script-module` module, both enqueued by core on render | none |
+| `wp-comments-post.php` (review submit) | `Reviews/Pictures`, `Reviews/Credit`, `Support/Media` on `comment_post` | — | — |
 | REST (`/wp/v2/block-renderer` preview) | `Block/CuratedReview` and its helpers on render | — | — |
-| wp-admin review screens | `Reviews/Images`, `Reviews/Credit`, `Avatars/Upload` on the column and meta-box hooks (also in admin-ajax for comment replies) | none | — |
+| wp-admin review screens | `Admin/ReviewScreen` and what it shows on the column and meta-box hooks (also in admin-ajax for comment replies) | none | — |
 | Block editor (wp-admin) | block registered with `editorScript` (`build/index.asset.php`) and translated title | `editorScript` via block.json only | — |
 
 Outside wp-admin the block registers without `editorScript` and without `textdomain`
@@ -601,8 +599,8 @@ gp wp staging.myrvann.no \
 ```
 
 No PHPUnit, no fixtures framework — the smallest thing that goes red if the block, the
-`getImageIds()` accessor or the avatar chain breaks. The Gravatar half is made deterministic by
-pre-seeding the comment meta `Gravatar::hasGravatar()` reads and stubbing `pre_http_request`, so
+pictures or the removal of what a review keeps breaks. The Gravatar half is made deterministic by
+pre-seeding the comment meta `Gravatar::urls()` reads and stubbing `pre_http_request`, so
 it needs no network.
 
 Neither script declares `strict_types`: `wp eval-file` evals the source, and a `declare` must be

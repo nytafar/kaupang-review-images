@@ -16,13 +16,11 @@ declare(strict_types=1);
 
 namespace Kaupang\ReviewImages\Avatars;
 
-use Kaupang\ReviewImages\Support\Comments;
-
 defined('ABSPATH') || exit;
 
 final class Gravatar
 {
-    /** Comment meta: 'yes' or 'no', written by GravatarCheck, never on a page view. */
+    /** Comment meta: 'yes', 'no' or REMOVED; never written on a page view. */
     public const string META_HAS = '_kaupang_review_images_gravatar';
 
     /**
@@ -48,48 +46,35 @@ final class Gravatar
     /** Per download. A 2048 px PNG can run to several MB; it is stored as WebP. */
     private const int MAX_BYTES = 8 * 1024 * 1024;
 
-    /**
-     * Is there a local copy of this review author's Gravatar?
-     *
-     * Reads only comment meta, which the comment loop primes: no query, no remote call.
-     */
-    public static function hasGravatar(\WP_Comment $comment): bool
-    {
-        return self::localUrls($comment) !== null;
-    }
+    /** META_HAS when the reviewer's copy was taken away on request: never fetched again, for any review by the address. */
+    public const string REMOVED = 'removed';
 
     /**
-     * @return array{0: string, 1: string}|null [1x URL, 2x URL]
+     * The local copy's addresses, or null. Reads only comment meta.
+     *
+     * @return array{'1x': string, '2x': string, full: string}|null
      */
-    public static function localUrls(\WP_Comment $comment): ?array
+    public static function urls(\WP_Comment $comment): ?array
     {
         $id = (int) $comment->comment_ID;
-        if (get_comment_meta($id, self::META_HAS, true) !== 'yes') {
-            return null;
-        }
 
-        $file = (string) get_comment_meta($id, self::META_FILE, true);
-        if (!preg_match('/^([a-f0-9]{16}-[a-f0-9]{8})\.(jpg|png|gif|webp)$/', $file, $m)) {
-            return null;
-        }
-
-        $base = self::base('url');
-
-        return [$base . '/' . $m[1] . '@1x.' . $m[2], $base . '/' . $m[1] . '@2x.' . $m[2]];
+        return get_comment_meta($id, self::META_HAS, true) === 'yes' ? self::copies((string) get_comment_meta($id, self::META_FILE, true), 'url') : null;
     }
 
-    /** URL of the FULL_SIZE copy, for a theme or block that shows a reviewer large. */
-    public static function fullUrl(\WP_Comment $comment): ?string
+    /**
+     * Where each density of a META_FILE lies, or null for a value that isn't one.
+     *
+     * @param 'dir'|'url' $which
+     * @return array<string, string>|null density => path or address
+     */
+    public static function copies(string $file, string $which): ?array
     {
-        $urls = self::localUrls($comment);
+        if (!preg_match('/^([a-f0-9]{16}-[a-f0-9]{8})\.(jpg|png|gif|webp)$/D', $file, $m)) {
+            return null;
+        }
+        $base = self::base($which);
 
-        return $urls === null ? null : (string) preg_replace('/@1x\.(\w+)$/', '@full.$1', $urls[0]);
-    }
-
-    /** The theme's avatar size in CSS pixels; the copy is kept at this and twice this. */
-    public static function baseSize(): int
-    {
-        return max(1, (int) apply_filters('kaupang/review-images/gravatar_base_size', 120));
+        return array_combine(self::DENSITIES, array_map(static fn (string $density): string => "{$base}/{$m[1]}@{$density}.{$m[2]}", self::DENSITIES));
     }
 
     /**
@@ -105,7 +90,7 @@ final class Gravatar
             return false;
         }
 
-        $size = self::baseSize();
+        $size = Picture::size();
         $out  = [];
         foreach (['2x' => $size * 2, '1x' => $size, 'full' => self::FULL_SIZE] as $density => $px) {
             $response = wp_remote_get(
@@ -188,16 +173,45 @@ final class Gravatar
         return $saved && is_file($target);
     }
 
-    /** Remove a local copy. */
-    public static function deleteFiles(string $file): void
+    /** Delete a local copy no review has any more. */
+    public static function release(string $file): void
     {
-        if (!preg_match('/^([a-f0-9]{16}-[a-f0-9]{8})\.(jpg|png|gif|webp)$/', $file, $m)) {
-            return;
+        $paths = self::copies($file, 'dir');
+        if ($paths && !get_comments(['meta_key' => self::META_FILE, 'meta_value' => $file, 'post_type' => 'product', 'status' => 'any', 'count' => true])) {
+            array_map('wp_delete_file', $paths);
         }
+    }
 
-        foreach (self::DENSITIES as $density) {
-            wp_delete_file(self::base('dir') . "/{$m[1]}@{$density}.{$m[2]}");
+    /** Take a reviewer's copy away for good, on every review by the same address: the daily job would fetch it again. */
+    public static function remove(int $commentId): void
+    {
+        $comment = get_comment($commentId);
+        $files   = [];
+        foreach ($comment ? self::sameAuthor($comment) : [] as $id) {
+            $files[] = (string) get_comment_meta($id, self::META_FILE, true);
+            delete_comment_meta($id, self::META_FILE);
+            update_comment_meta($id, self::META_HAS, self::REMOVED);
         }
+        array_map(self::release(...), array_unique($files));
+    }
+
+    /**
+     * The comment and every other review or reply on a product by the same author email.
+     *
+     * @return list<int>
+     */
+    public static function sameAuthor(\WP_Comment $comment): array
+    {
+        $others = (string) $comment->comment_author_email === '' ? [] : get_comments([
+            'type__in'                  => ['review', 'comment'],
+            'author_email'              => $comment->comment_author_email,
+            'post_type'                 => 'product',
+            'status'                    => 'any',
+            'fields'                    => 'ids',
+            'update_comment_meta_cache' => false,
+        ]);
+
+        return array_values(array_unique([(int) $comment->comment_ID, ...array_map('intval', $others)]));
     }
 
     /** @param 'dir'|'url' $which */
@@ -206,54 +220,5 @@ final class Gravatar
         $uploads = wp_upload_dir(null, false);
 
         return untrailingslashit($uploads[$which === 'dir' ? 'basedir' : 'baseurl']) . '/' . self::SUBDIR;
-    }
-
-    /**
-     * get_avatar at priority 10: point a real Gravatar at the local copy.
-     *
-     * @param string               $avatar
-     * @param mixed                $idOrEmail
-     * @param int                  $size
-     * @param string               $default
-     * @param string               $alt
-     * @param array<string, mixed> $args
-     * @return string
-     */
-    public static function filterWoocommerceGravatar($avatar, $idOrEmail, $size, $default, $alt, $args = [])
-    {
-        // See Display::displayCustomAvatar() for why admin is left alone.
-        if (is_admin()) {
-            return $avatar;
-        }
-
-        // Reviews and the shop's replies to them: everything in the product's review list.
-        $comment = Comments::onProductPageAvatar($idOrEmail);
-        if (!$comment || !is_string($avatar) || $avatar === '') {
-            return $avatar;
-        }
-
-        // A custom uploaded avatar already won at priority 5 -- leave it alone.
-        if (strpos($avatar, 'wcri-custom-avatar') !== false) {
-            return $avatar;
-        }
-
-        if (!apply_filters('kaupang/review-images/enable_conditional_gravatars', true)) {
-            return $avatar;
-        }
-
-        // Never hotlink: without a local copy there is no Gravatar <img>.
-        $urls = self::localUrls($comment);
-        if ($urls === null) {
-            return '';
-        }
-
-        $px = self::baseSize();
-
-        $avatar = (string) preg_replace('/\ssrc=([\'"])[^\'"]*\1/', ' src="' . esc_url($urls[0]) . '"', $avatar, 1);
-        $avatar = (string) preg_replace('/\ssrcset=([\'"])[^\'"]*\1/', ' srcset="' . esc_url($urls[1]) . ' 2x"', $avatar, 1);
-        $avatar = (string) preg_replace('/\s(width|height)=([\'"])\d+\2/', ' $1="' . $px . '"', $avatar);
-
-        // get_avatar() quotes its class attribute with single quotes, so match either.
-        return (string) preg_replace('/\bclass=([\'"])/', 'class=$1wcri-gravatar ', $avatar, 1);
     }
 }

@@ -20,7 +20,9 @@ declare(strict_types=1);
 namespace Kaupang\ReviewImages\Block;
 
 use Kaupang\ReviewImages\Plugin;
-use Kaupang\ReviewImages\Reviews\Images;
+use Kaupang\ReviewImages\Avatars\Picture;
+use Kaupang\ReviewImages\Reviews\Kept;
+use Kaupang\ReviewImages\Reviews\Pictures;
 use Kaupang\ReviewImages\Support\Comments;
 
 defined('ABSPATH') || exit;
@@ -47,7 +49,7 @@ final class CuratedReview
         $permalink = $product ? (string) get_permalink($productId) : '';
         $rating    = (int) get_comment_meta($commentId, 'rating', true);
         $verified  = (bool) wc_review_is_from_verified_owner($commentId);
-        $imageIds  = Images::getImageIds($commentId);
+        $hasPhoto  = Kept::Photo->has($commentId);
 
         // Document order is fixed: body, images, rating, attribution, product.
         // Toggles decide presence, never position -- CSS order/grid makes visual
@@ -87,15 +89,8 @@ final class CuratedReview
             }
         }
 
-        if ($a['showReviewImages'] && $imageIds) {
-            $images = '';
-            foreach ($imageIds as $imageId) {
-                $images .= wp_get_attachment_image($imageId, 'large', false, [
-                    'class'    => 'kaupang-review__image',
-                    'loading'  => 'lazy',
-                    'decoding' => 'async',
-                ]);
-            }
+        if ($a['showReviewImages'] && $hasPhoto) {
+            $images = Pictures::photo($commentId, 'large', ['class' => 'kaupang-review__image', 'loading' => 'lazy', 'decoding' => 'async']);
 
             if ($images !== '') {
                 $out .= '<figure class="kaupang-review__images">' . $images . '</figure>';
@@ -169,7 +164,7 @@ final class CuratedReview
             'data-review-id'  => (string) $commentId,
             'data-rating'     => (string) $rating,
             'data-verified'   => $verified ? '1' : '0',
-            'data-has-images' => $imageIds ? '1' : '0',
+            'data-has-images' => $hasPhoto ? '1' : '0',
         ];
 
         // Presence, not a value: the CSS keys the clamp on [data-expandable],
@@ -183,33 +178,13 @@ final class CuratedReview
         return '<article ' . $wrapper . '>' . $out . '</article>';
     }
 
-    /**
-     * The avatar chain, not a copy of it.
-     *
-     * get_avatar() runs Avatars\Display at priority 5 (custom upload, via the
-     * now-public getCustomAvatarHtml) and Avatars\Gravatar at 10 (real Gravatar,
-     * resized). Either can return '' -- that is the point: a reviewer with
-     * neither gets no <img> rather than the default silhouette. Calling
-     * getCustomAvatarHtml() directly, as #11 suggested, would have skipped the
-     * Gravatar half of the chain.
-     */
+    /** Through get_avatar(), as in WooCommerce's own list: Avatars\Picture answers, with '' for a reviewer without a picture. */
     private static function avatar(\WP_Comment $comment): string
     {
-        $size = (int) apply_filters('kaupang/review-images/avatar_base_size', 120);
-
         /* translators: %s: review author name. */
         $alt = sprintf(__('Avatar for %s', 'kaupang-review-images'), get_comment_author($comment));
 
-        $avatar = get_avatar($comment, $size, '', $alt);
-        if (!is_string($avatar) || $avatar === '') {
-            return '';
-        }
-
-        // ponytail: the chain hands back finished <img> HTML in either quote
-        // style, so the block's own class goes on with one targeted insert
-        // rather than a second markup builder. Give getCustomAvatarHtml() a
-        // class argument if a third caller ever needs one.
-        return (string) preg_replace('/\bclass=([\'"])/', 'class=$1kaupang-review__avatar ', $avatar, 1);
+        return (string) get_avatar($comment, Picture::size(), '', $alt, ['class' => 'kaupang-review__avatar']);
     }
 
     /**
@@ -232,7 +207,7 @@ final class CuratedReview
             return null;
         }
 
-        return Comments::asProductReview($comment);
+        return Comments::review($comment);
     }
 
     /**

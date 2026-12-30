@@ -6,8 +6,19 @@ is the filter table in README.md.
 
 ## [Unreleased]
 
+### Added
+- On a review's own screen the shop can remove each thing kept about the reviewer on its own: the product photo, the profile picture, the Instagram username and consent, and the copy of the Gravatar, which is then not fetched again.
+- WordPress' export of a person's data has their product reviews, with the pictures, the username and the consent.
+
 ### Changed
 - Requires PHP 8.5. Every class constant has its type.
+- One class answers which picture stands beside a review (`Avatars\Picture`), before WordPress makes an address at gravatar.com; it was two filters on the finished `<img>`. The class `avatar-custom` is gone from it; `wcri-custom-avatar` and `wcri-gravatar` stay.
+- `kaupang/review-images/avatar_base_size` counts for Gravatars too; `gravatar_base_size` is gone.
+- The `enable_*` filters are asked in `after_setup_theme`, so a theme can use them.
+- A refused picture is written to WooCommerce's log (`kaupang-review-images`), with the reason, not to PHP's.
+
+### Fixed
+- WordPress' erasure of a person's data never reached their product reviews, since WooCommerce leaves those out of comment queries: name, address and pictures stayed. They are erased now, with the pictures' files and the copy of the Gravatar.
 
 ## [2.2.0] - 2026-12-04
 

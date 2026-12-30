@@ -40,74 +40,74 @@ msgid "https://jellum.net"
 msgstr ""
 
 #. translators: %s: review author name.
-#: includes/Avatars/Upload.php:40
-#: includes/Block/CuratedReview.php:201
+#: includes/Block/CuratedReview.php:185
+#: includes/Reviews/Pictures.php:51
 #, php-format
 msgid "Avatar for %s"
 msgstr "Avatar for %s"
 
-#: includes/Avatars/Upload.php:86
+#: includes/Admin/ReviewScreen.php:54
 msgid "Review Author Avatar"
 msgstr "Avatar for omtaleforfatter"
 
-#: includes/Avatars/Upload.php:100
+#: includes/Admin/ReviewScreen.php:77
 msgid "No custom avatar was uploaded with this review."
 msgstr "Det ble ikke lastet opp noen egen avatar med denne omtalen."
 
-#: includes/Avatars/Upload.php:111
+#: includes/Admin/ReviewScreen.php:78
 msgid "This custom avatar takes precedence over Gravatar."
 msgstr "Denne avataren går foran Gravatar."
 
-#: includes/Avatars/Upload.php:113
+#: includes/Admin/ReviewScreen.php:79
 msgid "Avatar data found, but the image could not be displayed. It might have been deleted from the media library."
 msgstr "Fant avatardata, men bildet kunne ikke vises. Det kan ha blitt slettet fra mediebiblioteket."
 
-#: includes/Block/CuratedReview.php:73
+#: includes/Block/CuratedReview.php:75
 msgid "Read more"
 msgstr "Les mer"
 
-#: includes/Block/CuratedReview.php:74
+#: includes/Block/CuratedReview.php:76
 #: includes/Reviews/ListCap.php:113
 msgid "Show less"
 msgstr "Vis mindre"
 
-#: includes/Block/CuratedReview.php:255
+#: includes/Block/CuratedReview.php:230
 msgid "Pick a product and a review in the block settings."
 msgstr "Velg et produkt og en omtale i blokkinnstillingene."
 
-#: includes/Block/CuratedReview.php:256
+#: includes/Block/CuratedReview.php:231
 msgid "That review is not available any more — it may have been deleted, unapproved, or marked as spam."
 msgstr "Omtalen er ikke tilgjengelig lenger – den kan være slettet, satt til ikke godkjent eller merket som spam."
 
-#: includes/Reviews/Images.php:26
+#: includes/Plugin.php:48
 msgid "Kaupang Review Images requires WooCommerce to be installed and active."
 msgstr "Kaupang Review Images krever at WooCommerce er installert og aktivert."
 
-#: includes/Reviews/Form.php:109
+#: includes/Reviews/Form.php:99
 msgid "Your Photo"
 msgstr "Profilbilde"
 
-#: includes/Reviews/Form.php:101
+#: includes/Reviews/Form.php:98
 msgid "Product Image"
 msgstr "Bilde av produktet"
 
-#: includes/Reviews/Form.php:167
+#: includes/Reviews/Form.php:160
 msgid "Remove"
 msgstr "Fjern"
 
-#: includes/Reviews/Images.php:86
+#: includes/Admin/ReviewScreen.php:34
 msgid "Image"
 msgstr "Bilde"
 
-#: includes/Reviews/Images.php:110
+#: includes/Admin/ReviewScreen.php:53
 msgid "Review Image"
 msgstr "Omtalebilde"
 
-#: includes/Reviews/Images.php:124
+#: includes/Admin/ReviewScreen.php:62
 msgid "No image was uploaded with this review."
 msgstr "Det ble ikke lastet opp noe bilde med denne omtalen."
 
-#: includes/Reviews/Images.php:138
+#: includes/Admin/ReviewScreen.php:64
 msgid "Image data found, but the image could not be displayed. It might have been deleted from the media library."
 msgstr "Fant bildedata, men bildet kunne ikke vises. Det kan ha blitt slettet fra mediebiblioteket."
 
@@ -258,32 +258,68 @@ msgstr "Les hele"
 #: block/block.json
 msgctxt "block style label"
 msgid "Stacked"
-msgstr ""
+msgstr "Stablet"
 
 #. translators: %s: file size, e.g. "2 MB"
-#: includes/Reviews/Form.php:166
+#: includes/Reviews/Form.php:159
 #, php-format
 msgid "The image is larger than %s. Choose a smaller one."
 msgstr "Bildet er større enn %s. Velg et mindre bilde."
 
-#: includes/Reviews/Form.php:137
+#: includes/Reviews/Form.php:130
 msgid "Yes, you can use my product photo in your content, and credit me."
 msgstr "Ja, dere kan bruke produktbildet mitt i innholdet deres og kreditere meg."
 
 #. translators: %s: date
-#: includes/Reviews/Credit.php:72
+#: includes/Admin/ReviewScreen.php:100
 #, php-format
 msgid "May be used (%s)"
 msgstr "Kan brukes (%s)"
 
-#: includes/Reviews/Credit.php:74
+#: includes/Admin/ReviewScreen.php:95
 msgid "No consent to use"
 msgstr "Ikke samtykke til bruk"
 
-#: includes/Reviews/Form.php:147
+#: includes/Reviews/Form.php:140
+#: includes/Reviews/Personal.php:91
 msgid "Instagram username"
 msgstr "Instagram-navn"
 
-#: includes/Reviews/Form.php:149
+#: includes/Reviews/Form.php:142
 msgid "Your username, such as @name"
 msgstr "Brukernavnet ditt, for eksempel @navn"
+
+#. translators: %s: what is removed from a review: "Profile picture", "Product photo" …
+#: includes/Admin/ReviewScreen.php:119
+#, php-format
+msgid "Remove: %s"
+msgstr "Fjern: %s"
+
+#: includes/Admin/ReviewScreen.php:138
+msgid "Not found."
+msgstr "Fant ikke dette."
+
+#: includes/Reviews/Kept.php:45
+msgid "Profile picture"
+msgstr "Profilbilde"
+
+#: includes/Reviews/Kept.php:46
+msgid "Product photo"
+msgstr "Produktbilde"
+
+#: includes/Reviews/Kept.php:47
+msgid "Instagram username and consent"
+msgstr "Instagram-navn og samtykke"
+
+#: includes/Reviews/Kept.php:48
+msgid "Copy of the Gravatar"
+msgstr "Kopi av Gravatar-bildet"
+
+#: includes/Reviews/Personal.php:44
+#: includes/Reviews/Personal.php:53
+msgid "Product reviews"
+msgstr "Produktomtaler"
+
+#: includes/Reviews/Personal.php:92
+msgid "Consent to use the photo"
+msgstr "Samtykke til å bruke bildet"

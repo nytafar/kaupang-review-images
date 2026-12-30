@@ -1,8 +1,6 @@
 <?php
 /**
- * Whom to credit for a review's photo, and whether the shop may use it.
- *
- * Shown to the shop only (Products → Reviews and the review's edit screen).
+ * Whom to credit for a review's photo, and whether the shop may use it. Shown to the shop only (Admin\ReviewScreen).
  *
  * @package KaupangReviewImages
  */
@@ -15,15 +13,10 @@ defined('ABSPATH') || exit;
 
 final class Credit
 {
-    public const string META_KEY_INSTAGRAM = '_review_instagram';
-
-    /** ['time' => unix time, 'text' => what the customer said yes to]. */
-    public const string META_KEY_CONSENT = '_review_image_consent';
-
     /**
-     * comment_post, after Images::saveUpload(): a consent without a stored photo is not kept.
+     * comment_post, after Pictures::save(): a consent without a stored photo is not kept.
      *
-     * @param int $commentId
+     * @param int|string $commentId
      */
     public static function save($commentId): void
     {
@@ -35,54 +28,27 @@ final class Credit
         // No nonce, for the reason in Media::fromReview().
         $instagram = sanitize_text_field(wp_unslash($_POST['kaupang_review_instagram'] ?? ''));
         if (preg_match('~^' . Form::INSTAGRAM_PATTERN . '$~', $instagram, $match)) {
-            update_comment_meta($commentId, self::META_KEY_INSTAGRAM, $match[1]);
+            update_comment_meta($commentId, Kept::INSTAGRAM, $match[1]);
         }
 
-        if (!empty($_POST['kaupang_review_image_consent']) && Images::getImageIds($commentId)) {
-            update_comment_meta($commentId, self::META_KEY_CONSENT, ['time' => time(), 'text' => Form::consentText()]);
+        if (!empty($_POST['kaupang_review_image_consent']) && Kept::Photo->has($commentId)) {
+            update_comment_meta($commentId, Kept::CONSENT, ['time' => time(), 'text' => Form::consentText()]);
         }
     }
 
-    /**
-     * wp_anonymize_comment: a customer's erasure request takes the name and the consent too.
-     *
-     * @param bool|string $anonymize
-     * @param \WP_Comment $comment
-     * @return bool|string
-     */
-    public static function erase($anonymize, $comment)
+    /** @return array{time: int, text: string}|null */
+    public static function consent(int $commentId): ?array
     {
-        delete_comment_meta((int) $comment->comment_ID, self::META_KEY_INSTAGRAM);
-        delete_comment_meta((int) $comment->comment_ID, self::META_KEY_CONSENT);
+        $consent = get_comment_meta($commentId, Kept::CONSENT, true);
 
-        return $anonymize;
+        return is_array($consent) ? ['time' => (int) ($consent['time'] ?? 0), 'text' => (string) ($consent['text'] ?? '')] : null;
     }
 
-    /** For the admin: may the photo be used, since when, and whom to credit. */
-    public static function adminHtml(int $commentId): string
+    /** The profile's address, or '' without a username. */
+    public static function profile(int $commentId): string
     {
-        $html = '';
-        if (Images::getImageIds($commentId)) {
-            $consent = get_comment_meta($commentId, self::META_KEY_CONSENT, true);
-            $html   .= is_array($consent)
-                ? sprintf(
-                    '<div title="%s">✓ %s</div>',
-                    esc_attr($consent['text']),
-                    /* translators: %s: date */
-                    esc_html(sprintf(__('May be used (%s)', 'kaupang-review-images'), wp_date((string) get_option('date_format'), (int) $consent['time'])))
-                )
-                : '<div>' . esc_html__('No consent to use', 'kaupang-review-images') . '</div>';
-        }
+        $name = Kept::Instagram->value($commentId);
 
-        $instagram = (string) get_comment_meta($commentId, self::META_KEY_INSTAGRAM, true);
-        if ($instagram !== '') {
-            $html .= sprintf(
-                '<div><a href="%s" target="_blank" rel="noopener">@%s</a></div>',
-                esc_url('https://www.instagram.com/' . $instagram . '/'),
-                esc_html($instagram)
-            );
-        }
-
-        return $html;
+        return $name === '' ? '' : 'https://www.instagram.com/' . $name . '/';
     }
 }

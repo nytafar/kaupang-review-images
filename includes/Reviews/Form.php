@@ -16,7 +16,6 @@ declare(strict_types=1);
 
 namespace Kaupang\ReviewImages\Reviews;
 
-use Kaupang\ReviewImages\Avatars\Upload;
 use Kaupang\ReviewImages\Support\Media;
 
 defined('ABSPATH') || exit;
@@ -95,20 +94,14 @@ final class Form
 
     private static function fields(): string
     {
-        $html = self::field(
-            'wcri_review_image_upload',
-            'comment-form-image-upload',
-            (string) apply_filters('kaupang/review-images/upload_field_label', __('Product Image', 'kaupang-review-images'), get_post()),
-            Images::MAX_FILE_SIZE_BYTES
-        );
-
-        if (apply_filters('kaupang/review-images/enable_avatar_upload', true)) {
-            $html .= self::field(
-                'wcri_avatar_upload',
-                'comment-form-avatar-upload',
-                (string) apply_filters('kaupang/review-images/avatar_upload_field_label', __('Your Photo', 'kaupang-review-images'), get_post()),
-                Upload::MAX_AVATAR_SIZE_BYTES
-            );
+        $labels = [
+            'photo'    => ['comment-form-image-upload', 'kaupang/review-images/upload_field_label', __('Product Image', 'kaupang-review-images')],
+            'portrait' => ['comment-form-avatar-upload', 'kaupang/review-images/avatar_upload_field_label', __('Your Photo', 'kaupang-review-images')],
+        ];
+        $html   = '';
+        foreach (Pictures::kinds() as $name => $kind) {
+            [$class, $filter, $label] = $labels[$name];
+            $html                    .= self::field($kind['field'], $class, (string) apply_filters($filter, $label, get_post()), $kind['bytes']);
         }
 
         return '<div class="kaupang-review-form__uploads">' . $html . '</div>' . self::consent() . self::instagram();

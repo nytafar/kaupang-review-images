@@ -7,9 +7,8 @@
  * hook fires. A guest page that shows no review and no Curated Review block loads this
  * file and the main file, nothing else (README "Load map").
  *
- * Each module keeps the enable-filter gate it had before the Kaupang conversion; the
- * gates run at plugin-load time, so only an mu-plugin or an earlier-loading plugin can
- * flip them — a theme cannot. That timing is inherited, not new.
+ * The enable_* filters are asked once, late in after_setup_theme: a theme, a plugin or an
+ * mu-plugin can switch a part off.
  *
  * @package KaupangReviewImages
  */
@@ -18,15 +17,15 @@ declare(strict_types=1);
 
 namespace Kaupang\ReviewImages;
 
-use Kaupang\ReviewImages\Avatars\Display;
-use Kaupang\ReviewImages\Avatars\Gravatar;
+use Kaupang\ReviewImages\Admin\ReviewScreen;
 use Kaupang\ReviewImages\Avatars\GravatarCheck;
-use Kaupang\ReviewImages\Avatars\Upload;
+use Kaupang\ReviewImages\Avatars\Picture;
 use Kaupang\ReviewImages\Block\CuratedReview;
 use Kaupang\ReviewImages\Reviews\Credit;
 use Kaupang\ReviewImages\Reviews\Form;
-use Kaupang\ReviewImages\Reviews\Images;
 use Kaupang\ReviewImages\Reviews\ListCap;
+use Kaupang\ReviewImages\Reviews\Personal;
+use Kaupang\ReviewImages\Reviews\Pictures;
 
 defined('ABSPATH') || exit;
 
@@ -37,46 +36,43 @@ final class Plugin
 
     public static function boot(): void
     {
-        add_action('plugins_loaded', [self::class, 'loadTextdomain']);
+        // Late in after_setup_theme, so that a theme's functions.php has a say in the switches below.
+        add_action('after_setup_theme', [self::class, 'wire'], 20);
+    }
 
-        $images        = (bool) apply_filters('kaupang/review-images/enable_review_images', true);
-        $avatarUpload  = (bool) apply_filters('kaupang/review-images/enable_avatar_upload', true);
-        $avatarDisplay = (bool) apply_filters('kaupang/review-images/enable_avatar_display', true);
+    public static function wire(): void
+    {
+        load_plugin_textdomain('kaupang-review-images', false, dirname(plugin_basename(KAUPANG_REVIEW_IMAGES_FILE)) . '/languages');
+        if (!class_exists('WooCommerce')) {
+            add_action('admin_notices', static function (): void {
+                echo '<div class="notice notice-error"><p>' . esc_html__('Kaupang Review Images requires WooCommerce to be installed and active.', 'kaupang-review-images') . '</p></div>';
+            });
 
-        if (apply_filters('kaupang/review-images/enable_conditional_gravatars', true)) {
-            // Priority 10 — must run after Display's custom-avatar filter at 5.
-            add_filter('get_avatar', [Gravatar::class, 'filterWoocommerceGravatar'], 10, 6);
-            self::wireGravatarCheck();
+            return;
         }
 
-        // WooCommerce loads after this plugin, so its presence is known at plugins_loaded.
-        add_action('plugins_loaded', static function () use ($images, $avatarUpload, $avatarDisplay): void {
-            if (!class_exists('WooCommerce')) {
-                if ($images) {
-                    add_action('admin_notices', [Images::class, 'woocommerceMissingNotice']);
-                }
+        $gravatars = (bool) apply_filters('kaupang/review-images/enable_conditional_gravatars', true);
+        if ($gravatars) {
+            self::wireGravatarCheck();
+        }
+        if ($gravatars || apply_filters('kaupang/review-images/enable_avatar_display', true)) {
+            add_filter('pre_get_avatar', [Picture::class, 'html'], 10, 3);
+        }
+        if (apply_filters('kaupang/review-images/enable_review_images', true)) {
+            self::wireReviews();
+        }
 
-                return;
-            }
-
-            if ($images) {
-                self::wireImages();
-            }
-
-            if ($avatarUpload) {
-                // A review is posted through wp-comments-post.php, not admin: register everywhere.
-                // The upload field itself is rendered by Reviews\Form, alongside the review-image field.
-                add_action('comment_post', [Upload::class, 'saveUpload'], 10, 2);
-                if (is_admin()) {
-                    add_action('add_meta_boxes_comment', [Upload::class, 'addAvatarMetaBox']);
-                }
-            }
-
-            if ($avatarDisplay) {
-                // Priority 5 — must run before Gravatar's resize filter at 10.
-                add_filter('get_avatar', [Display::class, 'displayCustomAvatar'], 5, 6);
-            }
-        });
+        // Whatever is switched off, what was kept before can be asked for, and removed.
+        add_filter('wp_anonymize_comment', [Personal::class, 'erase'], PHP_INT_MAX, 2);
+        add_filter('wp_privacy_personal_data_exporters', [Personal::class, 'exporters']);
+        add_filter('wp_privacy_personal_data_erasers', [Personal::class, 'erasers']);
+        // is_admin() includes admin-ajax, where a comment reply draws the list's row again.
+        if (is_admin()) {
+            add_filter('woocommerce_product_reviews_table_columns', [ReviewScreen::class, 'column']);
+            add_action('woocommerce_product_reviews_table_column_review_image', [ReviewScreen::class, 'cell']);
+            add_action('add_meta_boxes_comment', [ReviewScreen::class, 'boxes']);
+            add_action('admin_post_kaupang_review_images_remove', [ReviewScreen::class, 'remove']); // =ReviewScreen::REMOVE
+        }
 
         add_filter('block_type_metadata', [self::class, 'blockMetadata']);
         add_action('init', [self::class, 'registerBlock']);
@@ -122,11 +118,11 @@ final class Plugin
         }
     }
 
-    private static function wireImages(): void
+    private static function wireReviews(): void
     {
-        // Pattern B: product page with reviews open, decided once the main query is known.
+        // A product page with reviews open, decided once the main query is known.
         add_action('wp_enqueue_scripts', static function (): void {
-            if (function_exists('is_product') && is_product() && comments_open()) {
+            if (is_product() && comments_open()) {
                 Form::enqueueStyle();
                 ListCap::maybeWire();
             }
@@ -134,17 +130,10 @@ final class Plugin
 
         // Fires only where WooCommerce renders its review form.
         add_filter('woocommerce_product_review_comment_form_args', [Form::class, 'args'], 20);
-        add_action('comment_post', [Images::class, 'saveUpload'], 10, 2);
+        // A review is posted through wp-comments-post.php, not wp-admin.
+        add_action('comment_post', [Pictures::class, 'save'], 10, 2);
         add_action('comment_post', [Credit::class, 'save'], 20); // after the photo
-        add_filter('wp_anonymize_comment', [Credit::class, 'erase'], 10, 2);
-        add_action('woocommerce_review_before', [Images::class, 'displayReviewImage']);
-
-        // is_admin() includes admin-ajax, where a comment reply re-renders the list-table row.
-        if (is_admin()) {
-            add_filter('woocommerce_product_reviews_table_columns', [Images::class, 'adminColumn']);
-            add_action('woocommerce_product_reviews_table_column_review_image', [Images::class, 'adminColumnContent']);
-            add_action('add_meta_boxes_comment', [Images::class, 'addReviewImageMetaBox']);
-        }
+        add_action('woocommerce_review_before', [Pictures::class, 'show']);
     }
 
     /**
@@ -212,14 +201,5 @@ final class Plugin
                 );
             }
         }
-    }
-
-    public static function loadTextdomain(): void
-    {
-        load_plugin_textdomain(
-            'kaupang-review-images',
-            false,
-            dirname(plugin_basename(KAUPANG_REVIEW_IMAGES_FILE)) . '/languages'
-        );
     }
 }

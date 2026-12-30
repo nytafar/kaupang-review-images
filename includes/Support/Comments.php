@@ -2,8 +2,8 @@
 /**
  * Comment resolution.
  *
- * One place that answers "is this thing a product review", so the avatar
- * filters, the block and the checks all ask the same question the same way.
+ * One place that answers "is this a review on a product", so the pictures, the
+ * block and the jobs ask it the same way.
  *
  * @package KaupangReviewImages
  */
@@ -17,76 +17,25 @@ defined('ABSPATH') || exit;
 final class Comments
 {
     /**
-     * Resolve a get_avatar()-style identifier to a product review.
+     * A comment on a product: a review, or a reply to one, as the shop's own are.
      *
-     * Only comment objects resolve. A numeric $idOrEmail in get_avatar() is a
-     * USER id, never a comment id -- reading it as one was a latent bug that
-     * the old is_product() gate happened to keep out of reach.
-     *
-     * @param mixed $idOrEmail
+     * Takes what get_avatar() takes, and only a comment counts: a number there is a user's id.
      */
-    public static function productReview($idOrEmail): ?\WP_Comment
+    public static function onProduct(mixed $comment): ?\WP_Comment
     {
-        if (!is_object($idOrEmail) || !isset($idOrEmail->comment_ID)) {
-            return null;
+        if (is_object($comment) && !$comment instanceof \WP_Comment) {
+            $comment = isset($comment->comment_ID) ? get_comment((int) $comment->comment_ID) : null;
         }
 
-        $comment = $idOrEmail instanceof \WP_Comment
-            ? $idOrEmail
-            : get_comment((int) $idOrEmail->comment_ID);
-
-        return $comment ? self::asProductReview($comment) : null;
+        return $comment instanceof \WP_Comment && in_array($comment->comment_type, ['review', 'comment'], true)
+            && get_post_type((int) $comment->comment_post_ID) === 'product' ? $comment : null;
     }
 
     /**
-     * The gate itself: a review comment sitting on a product.
-     *
-     * Deliberately strict about comment_type. Staging carries 143 rows typed
-     * 'review' against 2 typed 'comment' on products; the two are ordinary
-     * comments, not legacy reviews.
+     * A review itself. Deliberately strict about the type: a 'comment' on a product is an ordinary comment, not an old review.
      */
-    public static function asProductReview(\WP_Comment $comment): ?\WP_Comment
+    public static function review(\WP_Comment $comment): ?\WP_Comment
     {
-        if ($comment->comment_type !== 'review') {
-            return null;
-        }
-
-        if (get_post_type((int) $comment->comment_post_ID) !== 'product') {
-            return null;
-        }
-
-        return $comment;
-    }
-
-    /**
-     * A comment that renders in a product's review list: a review, or a reply to one.
-     *
-     * Wider than asProductReview() on purpose, and only for avatars: the shop's replies
-     * (comment_type 'comment', staging has two) show in the same list, so their Gravatar
-     * must be served from this site too. Uploads, images and the block stay review-only.
-     */
-    public static function onProductPage(\WP_Comment $comment): ?\WP_Comment
-    {
-        if (!in_array($comment->comment_type, ['review', 'comment'], true)) {
-            return null;
-        }
-
-        return get_post_type((int) $comment->comment_post_ID) === 'product' ? $comment : null;
-    }
-
-    /**
-     * onProductPage() for a get_avatar()-style identifier; only comment objects resolve.
-     *
-     * @param mixed $idOrEmail
-     */
-    public static function onProductPageAvatar($idOrEmail): ?\WP_Comment
-    {
-        if (!is_object($idOrEmail) || !isset($idOrEmail->comment_ID)) {
-            return null;
-        }
-
-        $comment = $idOrEmail instanceof \WP_Comment ? $idOrEmail : get_comment((int) $idOrEmail->comment_ID);
-
-        return $comment ? self::onProductPage($comment) : null;
+        return $comment->comment_type === 'review' ? self::onProduct($comment) : null;
     }
 }

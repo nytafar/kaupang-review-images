@@ -11,7 +11,7 @@
  * the accessor or the avatar chain breaks.
  *
  * The Gravatar half of the avatar chain is made deterministic by pre-seeding
- * the comment meta Gravatar::hasGravatar() reads, and every lookup is answered
+ * the comment meta Gravatar::urls() reads, and every lookup is answered
  * by a pre_http_request stub, so the check never depends on a network round
  * trip to gravatar.com.
  *
@@ -38,16 +38,18 @@ $GLOBALS['kri_boot_files'] = array_values(array_map(
 define('KRI_FIXTURES_LIB', true);
 require_once __DIR__ . '/seed-review-fixtures.php';
 
-use Kaupang\ReviewImages\Avatars\Display;
 use Kaupang\ReviewImages\Avatars\Gravatar;
 use Kaupang\ReviewImages\Avatars\GravatarCheck;
-use Kaupang\ReviewImages\Avatars\Upload;
+use Kaupang\ReviewImages\Avatars\Picture;
 use Kaupang\ReviewImages\Block\CuratedReview;
 use Kaupang\ReviewImages\Plugin;
+use Kaupang\ReviewImages\Admin\ReviewScreen;
 use Kaupang\ReviewImages\Reviews\Credit;
 use Kaupang\ReviewImages\Reviews\Form;
-use Kaupang\ReviewImages\Reviews\Images;
+use Kaupang\ReviewImages\Reviews\Kept;
 use Kaupang\ReviewImages\Reviews\ListCap;
+use Kaupang\ReviewImages\Reviews\Personal;
+use Kaupang\ReviewImages\Reviews\Pictures;
 use Kaupang\ReviewImages\Support\Media;
 
 // $GLOBALS, not `global`: `wp eval-file` evals this inside a method, so the
@@ -164,14 +166,14 @@ kri_check(
 // Every hook that can fire outside a page view (wp-comments-post.php, REST comment
 // creation, admin) is registered in this CLI request too, with a class-string callable.
 $kriHooks = [
-    ['comment_post', [Images::class, 'saveUpload'], 10],
-    ['comment_post', [Upload::class, 'saveUpload'], 10],
+    ['comment_post', [Pictures::class, 'save'], 10],
     ['comment_post', [Credit::class, 'save'], 20],
-    ['wp_anonymize_comment', [Credit::class, 'erase'], 10],
-    ['woocommerce_review_before', [Images::class, 'displayReviewImage'], 10],
+    ['wp_anonymize_comment', [Personal::class, 'erase'], PHP_INT_MAX],
+    ['wp_privacy_personal_data_exporters', [Personal::class, 'exporters'], 10],
+    ['wp_privacy_personal_data_erasers', [Personal::class, 'erasers'], 10],
+    ['woocommerce_review_before', [Pictures::class, 'show'], 10],
     ['woocommerce_product_review_comment_form_args', [Form::class, 'args'], 20],
-    ['get_avatar', [Display::class, 'displayCustomAvatar'], 5],
-    ['get_avatar', [Gravatar::class, 'filterWoocommerceGravatar'], 10],
+    ['pre_get_avatar', [Picture::class, 'html'], 10],
     ['comment_post', [GravatarCheck::class, 'onCommentPost'], 10],
     ['transition_comment_status', [GravatarCheck::class, 'onStatusChange'], 10],
     ['edit_comment', [GravatarCheck::class, 'onEdit'], 10],
@@ -228,9 +230,9 @@ try {
 
     // --- accessor -----------------------------------------------------------
     kri_check(
-        'accessor returns [id] for a review with an image',
-        Images::getImageIds($id) === [$fixture['image_id']],
-        wp_json_encode(Images::getImageIds($id))
+        'a review with a photo has its id',
+        Kept::Photo->has($id) && Kept::Photo->value($id) === (string) $fixture['image_id'],
+        Kept::Photo->value($id)
     );
 
     $bare = wp_insert_comment([
@@ -244,7 +246,7 @@ try {
     $bare = (int) $bare;
     update_comment_meta($bare, KRI_FIXTURE_META, 1);
 
-    kri_check('accessor returns [] for a review with no image', Images::getImageIds($bare) === []);
+    kri_check('a review without one has nothing', !Kept::Photo->has($bare) && Pictures::photo($bare, 'medium') === '');
 
     // --- render: happy path -------------------------------------------------
     kri_gravatar_cache($id, true);
@@ -467,8 +469,7 @@ try {
     kri_check('a stored copy renders, marked wcri-gravatar', strpos($withGravatar, 'wcri-gravatar') !== false, $withGravatar);
     kri_check('src and srcset point at this site', strpos($withGravatar, Gravatar::base('url')) !== false && stripos($withGravatar, 'gravatar.com') === false, $withGravatar);
     kri_check('rendering a copy makes no request', $GLOBALS['kri_http_calls'] === 0);
-    kri_check('getAvatarUrl() is local', strpos((string) Display::getAvatarUrl(get_comment($bare), 240), Gravatar::base('url')) === 0);
-    kri_check('a large getAvatarUrl() is the full copy', str_contains((string) Display::getAvatarUrl(get_comment($bare), 1024), '@full.'));
+    kri_check('the full copy is known too', str_contains((string) (Picture::of(get_comment($bare))['full'] ?? ''), '@full.'));
     remove_filter('pre_http_request', $stub, 10);
 
     // A copy recorded but gone from disk must not fall back to gravatar.com.
@@ -628,48 +629,169 @@ try {
     $kriId   = (int) $fixture['comment_id'];
     $kriPost = $_POST;
     foreach (['ola.n', '@ola.n', 'https://www.instagram.com/ola.n/?hl=nb', ' @ola.n '] as $typed) {
-        delete_comment_meta($kriId, Credit::META_KEY_INSTAGRAM);
+        delete_comment_meta($kriId, Kept::INSTAGRAM);
         $_POST = ['kaupang_review_instagram' => $typed];
         Credit::save($kriId);
-        kri_check("«{$typed}» is stored as ola.n", get_comment_meta($kriId, Credit::META_KEY_INSTAGRAM, true) === 'ola.n');
+        kri_check("«{$typed}» is stored as ola.n", get_comment_meta($kriId, Kept::INSTAGRAM, true) === 'ola.n');
     }
-    delete_comment_meta($kriId, Credit::META_KEY_INSTAGRAM);
+    delete_comment_meta($kriId, Kept::INSTAGRAM);
     $_POST = ['kaupang_review_instagram' => 'ola@example.com'];
     Credit::save($kriId);
-    kri_check('an email address is not stored as a username', get_comment_meta($kriId, Credit::META_KEY_INSTAGRAM, true) === '');
-    kri_check('no consent unless the box is ticked', get_comment_meta($kriId, Credit::META_KEY_CONSENT, true) === '');
+    kri_check('an email address is not stored as a username', get_comment_meta($kriId, Kept::INSTAGRAM, true) === '');
+    kri_check('no consent unless the box is ticked', get_comment_meta($kriId, Kept::CONSENT, true) === '');
 
     $_POST = ['kaupang_review_image_consent' => '1', 'kaupang_review_instagram' => 'ola.n'];
     Credit::save($kriId);
-    $kriConsent = get_comment_meta($kriId, Credit::META_KEY_CONSENT, true);
-    kri_check('a consent keeps its time and its text', is_array($kriConsent) && $kriConsent['text'] === Form::consentText() && $kriConsent['time'] > time() - 60);
-    kri_check('the admin shows both', (bool) preg_match('#✓.*instagram\.com/ola\.n/#s', Credit::adminHtml($kriId)), Credit::adminHtml($kriId));
-    Credit::erase(true, get_comment($kriId));
-    kri_check('an erasure request removes both', get_comment_meta($kriId, Credit::META_KEY_CONSENT, true) === '' && get_comment_meta($kriId, Credit::META_KEY_INSTAGRAM, true) === '');
+    $kriConsent = get_comment_meta($kriId, Kept::CONSENT, true);
+    $kriCell    = static function () use ($kriId): string {
+        ob_start();
+        ReviewScreen::cell(get_comment($kriId));
 
-    $kriImage = get_comment_meta($kriId, Images::META_KEY_IMAGE_ID, true);
-    delete_comment_meta($kriId, Images::META_KEY_IMAGE_ID);
+        return (string) ob_get_clean();
+    };
+    kri_check('a consent keeps its time and its text', is_array($kriConsent) && $kriConsent['text'] === Form::consentText() && $kriConsent['time'] > time() - 60);
+    kri_check('the admin shows both', (bool) preg_match('#✓.*instagram\.com/ola\.n/#s', $kriCell()), $kriCell());
+    Kept::Instagram->forget($kriId);
+    kri_check('taking the credit away takes username and consent, not the photo', !Credit::consent($kriId) && Credit::profile($kriId) === '' && Kept::Photo->has($kriId));
+
+    $kriImage = get_comment_meta($kriId, '_review_image_id', true);
+    delete_comment_meta($kriId, '_review_image_id');
     Credit::save($kriId);
-    kri_check('no photo, no consent', get_comment_meta($kriId, Credit::META_KEY_CONSENT, true) === '');
-    update_comment_meta($kriId, Images::META_KEY_IMAGE_ID, $kriImage);
+    kri_check('no photo, no consent', get_comment_meta($kriId, Kept::CONSENT, true) === '');
+    update_comment_meta($kriId, '_review_image_id', $kriImage);
     $_POST = $kriPost;
 
     // --- uploads ---------------------------------------------------------------
     // A review waiting for approval keeps its picture; spam stores none. The file is too large on
     // purpose: is_uploaded_file() refuses a CLI file, so reaching the size check is the proof.
     $_FILES['kri'] = ['name' => 'a.jpg', 'type' => 'image/jpeg', 'tmp_name' => '', 'error' => UPLOAD_ERR_OK, 'size' => 2];
-    $kriLog = (string) ini_get('error_log');
-    $kriTmp = (string) tempnam(sys_get_temp_dir(), 'kri');
-    ini_set('error_log', $kriTmp);
+    $kriSaid = [];
+    $kriHear = static function ($message, $level, $context) use (&$kriSaid) {
+        if (($context['source'] ?? '') === 'kaupang-review-images') {
+            $kriSaid[] = $context['context']['reason'] ?? '';
+        }
+
+        return $message;
+    };
+    add_filter('woocommerce_logger_log_message', $kriHear, 10, 3);
     Media::fromReview('kri', $fixture['comment_id'], 'spam', 1);
-    $kriSpam = (string) file_get_contents($kriTmp);
+    $kriSpam = $kriSaid;
     Media::fromReview('kri', $fixture['comment_id'], 0, 1);
-    $kriWaiting = (string) file_get_contents($kriTmp);
-    ini_set('error_log', $kriLog);
-    unlink($kriTmp);
+    remove_filter('woocommerce_logger_log_message', $kriHear, 10);
     unset($_FILES['kri']);
-    kri_check('a spam review stores no picture', $kriSpam === '', $kriSpam);
-    kri_check('a review waiting for approval does', strpos($kriWaiting, 'exceeds') !== false, $kriWaiting);
+    kri_check('a spam review stores no picture', $kriSpam === []);
+    kri_check('a review waiting for approval does, and the log says why not', array_unique($kriSaid) === ['too_large'], wp_json_encode($kriSaid));
+
+    // --- what a review keeps, taken away ----------------------------------------
+    echo "kept\n";
+    require_once ABSPATH . 'wp-admin/includes/template.php';
+    // Two reviews by one person, each with everything; they share the Gravatar copy.
+    $kriMake = static function (int $photo, int $portrait) use ($fixture): int {
+        $made = (int) wp_insert_comment([
+            'comment_post_ID'      => $fixture['product_id'],
+            'comment_author'       => 'Kaupang Fixture (kept)',
+            'comment_author_email' => 'kept@kaupang-review-images.invalid',
+            'comment_type'         => 'review',
+            'comment_approved'     => 1,
+            'comment_content'      => 'Fixture with everything a review can keep.',
+        ]);
+        foreach ([KRI_FIXTURE_META => 1, '_review_image_id' => $photo, '_review_author_avatar_id' => $portrait, Kept::INSTAGRAM => 'ola.n', Kept::CONSENT => ['time' => 1700000000, 'text' => 'Ja']] as $key => $value) {
+            update_comment_meta($made, $key, $value);
+        }
+
+        return $made;
+    };
+    $kriPhoto = kri_fixture_attachment('kri-kept-photo.png', 300, [10, 20, 30]);
+    $kriFace  = kri_fixture_attachment('kri-kept-face.png', 300, [30, 20, 10]);
+    $kriFace2 = kri_fixture_attachment('kri-kept-face-2.png', 300, [30, 20, 60]);
+    $kriOne   = $kriMake($kriPhoto, $kriFace);
+    $kriTwo   = $kriMake($kriPhoto, $kriFace2);
+    $stub     = kri_stub_http(200);
+    GravatarCheck::check($kriOne);
+    $kriCopies = Gravatar::copies(Kept::Gravatar->value($kriOne), 'dir') ?? [];
+    $kriThere  = static fn (int $review): array => array_values(array_map(static fn (Kept $kept): string => $kept->value, array_filter(Kept::cases(), static fn (Kept $kept): bool => $kept->has($review))));
+    kri_check('both reviews keep all four', $kriThere($kriOne) === ['portrait', 'photo', 'instagram', 'gravatar'] && $kriThere($kriTwo) === $kriThere($kriOne), wp_json_encode($kriThere($kriTwo)));
+
+    $kriExport = Personal::export('kept@kaupang-review-images.invalid');
+    kri_check('the export has every one of them, for each review', $kriExport['done'] && count($kriExport['data']) === 2 && str_contains(wp_json_encode($kriExport['data'][0], JSON_UNESCAPED_SLASHES), 'instagram.com/ola.n'), wp_json_encode($kriExport));
+    kri_check('with the name and the text WordPress itself exports', str_contains(wp_json_encode($kriExport['data'][0]), 'Fixture with everything'));
+    kri_check('and nothing for a stranger', Personal::export('stranger@kaupang-review-images.invalid') === ['data' => [], 'done' => true]);
+
+    ob_start();
+    ReviewScreen::photo(get_comment($kriOne));
+    ReviewScreen::portrait(get_comment($kriOne));
+    $kriBoxes = (string) ob_get_clean();
+    kri_check('the review\'s screen offers to remove each on its own', preg_match_all('#what=(portrait|photo|instagram|gravatar)&#', html_entity_decode($kriBoxes), $kriWhat) === 4 && count(array_unique($kriWhat[1])) === 4, $kriBoxes);
+    kri_check('nothing is offered for a review without', (static function () use ($bare): bool {
+        Gravatar::remove($bare);
+        ob_start();
+        ReviewScreen::photo(get_comment($bare));
+        ReviewScreen::portrait(get_comment($bare));
+
+        return !str_contains((string) ob_get_clean(), 'what=');
+    })());
+
+    // The link itself: without its own nonce nothing goes, for another person nothing goes, with it one thing does.
+    $kriClick = static function (int $user, string $what, string $nonce) use ($kriOne): string {
+        wp_set_current_user($user);
+        $_GET = $_REQUEST = ['c' => $kriOne, 'what' => $what, '_wpnonce' => $nonce === 'own' ? wp_create_nonce(ReviewScreen::REMOVE . "-{$what}-{$kriOne}") : $nonce];
+        $stop = static fn () => static function ($message, $title = '', $args = []): void {
+            throw new RuntimeException('refused');
+        };
+        $gone = static fn () => throw new RuntimeException('redirected');
+        add_filter('wp_die_handler', $stop);
+        add_filter('wp_redirect', $gone);
+        try {
+            ReviewScreen::remove();
+        } catch (RuntimeException $e) {
+            return $e->getMessage();
+        } finally {
+            remove_filter('wp_die_handler', $stop);
+            remove_filter('wp_redirect', $gone);
+            $_GET = $_REQUEST = [];
+            wp_set_current_user(0);
+        }
+
+        return '';
+    };
+    $kriAdminId = (int) (get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID'])[0] ?? 0);
+    kri_check('a link without its nonce removes nothing', $kriClick($kriAdminId, 'portrait', 'x') === 'refused' && Kept::Portrait->has($kriOne));
+    kri_check('nor does one from somebody who may not edit the review', $kriClick(0, 'portrait', 'own') === 'refused' && Kept::Portrait->has($kriOne));
+    kri_check('nor an unknown thing', $kriClick($kriAdminId, 'rating', 'own') === 'refused');
+    kri_check('the shop\'s click removes that one thing', $kriClick($kriAdminId, 'photo', 'own') === 'redirected' && !Kept::Photo->has($kriOne) && Kept::Portrait->has($kriOne));
+    kri_check('a photo another review has too keeps its file', get_post($kriPhoto) !== null && $kriThere($kriOne) === ['portrait', 'instagram', 'gravatar'], wp_json_encode($kriThere($kriOne)));
+    kri_check('the consent went with the photo, the username stayed', Credit::consent($kriOne) === null && Credit::profile($kriOne) !== '');
+    Kept::Portrait->forget($kriOne);
+    kri_check('a portrait of its own is deleted with its file', get_post($kriFace) === null && !Kept::Portrait->has($kriOne));
+
+    Kept::Gravatar->forget($kriOne);
+    kri_check('the Gravatar copy goes for both reviews, and from the disk', !Kept::Gravatar->has($kriTwo) && $kriCopies && array_filter($kriCopies, 'is_file') === []);
+    $GLOBALS['kri_http_calls'] = 0;
+    kri_check('and is not fetched again', GravatarCheck::check($kriTwo) === false && $GLOBALS['kri_http_calls'] === 0 && !Kept::Gravatar->has($kriTwo));
+    $kriLater = $kriMake(0, 0);
+    kri_check('nor for a later review by the same address', GravatarCheck::check($kriLater) === false && $GLOBALS['kri_http_calls'] === 0 && Picture::of(get_comment($kriLater)) === null);
+    remove_filter('pre_http_request', $stub, 10);
+
+    kri_check('a review another plugin keeps as it is keeps these too', Personal::erase('kept', get_comment($kriTwo)) === 'kept' && Kept::Photo->has($kriTwo));
+    // WordPress' own eraser, from the address to the last row.
+    foreach (apply_filters('wp_privacy_personal_data_erasers', []) as $kriEraser) {
+        if (str_contains($kriEraser['eraser_friendly_name'], 'eview') || str_contains($kriEraser['eraser_friendly_name'], 'omment')) {
+            ($kriEraser['callback'])('kept@kaupang-review-images.invalid', 1);
+        }
+    }
+    clean_comment_cache([$kriTwo, $kriLater]);
+    kri_check('WordPress\' erasure reaches a product review: name and address are gone', get_comment($kriTwo)->comment_author_email === '' && !str_contains(get_comment($kriTwo)->comment_author, 'Kaupang'));
+    kri_check('WordPress\' erasure takes everything, files included', $kriThere($kriTwo) === [] && $kriThere($kriLater) === [] && get_post($kriPhoto) === null && get_post($kriFace2) === null);
+
+    kri_check('a picture of the product itself keeps its file', (static function () use ($fixture): bool {
+        $thumb = (int) get_post_thumbnail_id($fixture['product_id']);
+
+        return $thumb === 0 || Pictures::usedElsewhere($thumb);
+    })());
+
+    // uninstall.php runs without the plugin's classes, so it names the keys itself.
+    $kriUninstall = (string) file_get_contents(KAUPANG_REVIEW_IMAGES_DIR . 'uninstall.php');
+    kri_check('uninstalling removes every key the Gravatar copy has', array_filter(Kept::Gravatar->keys(), static fn (string $key): bool => !str_contains($kriUninstall, "'{$key}'")) === []);
 } finally {
     $kriLeft = array_filter(array_map(
         static fn($c) => (string) get_comment_meta((int) $c->comment_ID, Gravatar::META_FILE, true),

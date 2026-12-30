@@ -39,8 +39,9 @@ Review image and avatar uploads for WooCommerce product reviews — customers at
 
 Go to **Products → Reviews**. The "Image" column shows the review photo, whether the customer lets the shop use it,
 and their Instagram username; opening a review shows the
-"Review Image" and "Review Author Avatar" meta boxes. Uploads are ordinary attachments, so they
-are managed and deleted from the Media Library like anything else.
+"Review Image" and "Review Author Avatar" meta boxes. Under each stands a link that removes
+what is kept, one thing at a time: the photo, the profile picture, the username and consent, the copy of the Gravatar
+([What a review keeps](#what-a-review-keeps)).
 
 = For editors — the Curated Review block =
 
