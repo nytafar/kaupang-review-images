@@ -339,6 +339,15 @@ try {
     update_comment_meta($unapproved, KRI_FIXTURE_META, 1);
     kri_check('unapproved review renders empty', CuratedReview::render(kri_all_on($unapproved)) === '');
 
+    // --- render: a product nobody can visit --------------------------------
+    $kriDraft  = static fn($status, $post): mixed => (int) $post->ID === (int) $fixture['product_id'] ? 'draft' : $status;
+    add_filter('get_post_status', $kriDraft, 10, 2);
+    $kriHidden = CuratedReview::render(kri_all_on($id));
+    remove_filter('get_post_status', $kriDraft, 10);
+    kri_check('a review of a product that isn\'t published names it without a link', str_contains($kriHidden, 'kaupang-review__product-name')
+        && !str_contains($kriHidden, 'kaupang-review__product-link') && !str_contains($kriHidden, ' cite='));
+    kri_check('... and with one when it is', str_contains($html, 'kaupang-review__product-link'));
+
     // --- render: all toggles off -------------------------------------------
     $off = CuratedReview::render(kri_all_off($id));
     preg_match('#^<article\b[^>]*>#', $off, $offRoot);

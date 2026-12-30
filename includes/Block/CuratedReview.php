@@ -46,7 +46,8 @@ final class CuratedReview
         $commentId = (int) $comment->comment_ID;
         $productId = (int) $comment->comment_post_ID;
         $product   = wc_get_product($productId);
-        $permalink = $product ? (string) get_permalink($productId) : '';
+        // A product that isn't published has no page to send anyone to.
+        $permalink = $product && get_post_status($productId) === 'publish' ? (string) get_permalink($productId) : '';
         $rating    = (int) get_comment_meta($commentId, 'rating', true);
         $verified  = (bool) wc_review_is_from_verified_owner($commentId);
         $hasPhoto  = Kept::Photo->has($commentId);
@@ -151,8 +152,8 @@ final class CuratedReview
 
             if ($inner !== '') {
                 $out .= '<div class="kaupang-review__product">'
-                    . '<a class="kaupang-review__product-link" href="' . esc_url($permalink) . '">'
-                    . $inner . '</a></div>';
+                    . ($permalink === '' ? $inner : '<a class="kaupang-review__product-link" href="' . esc_url($permalink) . '">' . $inner . '</a>')
+                    . '</div>';
             }
         }
 

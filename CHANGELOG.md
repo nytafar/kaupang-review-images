@@ -18,6 +18,7 @@ is the filter table in README.md.
 - A refused picture is written to WooCommerce's log (`kaupang-review-images`), with the reason, not to PHP's.
 
 ### Fixed
+- A curated review of a product that isn't published no longer links to a page that isn't there. The product's name and picture still show.
 - WordPress' erasure of a person's data never reached their product reviews, since WooCommerce leaves those out of comment queries: name, address and pictures stayed. They are erased now, with the pictures' files and the copy of the Gravatar.
 
 ## [2.2.0] - 2026-12-04
